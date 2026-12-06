@@ -9,9 +9,10 @@ lookup.
 | Destination | Purpose | User data |
 | --- | --- | --- |
 | `https://api.open-meteo.com/v1/forecast` | Current weather and 14-day forecast | Selected latitude/longitude, model, requested fields, forecast range and timezone mode |
+| `https://marine-api.open-meteo.com/v1/marine` | Optional wave forecasts, swell and sea temperature | Selected latitude/longitude, model, requested fields, forecast range and timezone |
 | `https://geocoding-api.open-meteo.com/v1/search` | Explicit city search | Entered search text, result count and language |
 
-Both are fixed HTTPS endpoints. The provider receives normal HTTP metadata
+All are fixed HTTPS endpoints. The provider receives normal HTTP metadata
 and your network IP address. Read [Open-Meteo's terms and privacy
 information](https://open-meteo.com/en/terms). Free API access is for
 noncommercial use, currently limited to 600 calls/minute, 5,000/hour and
@@ -23,7 +24,9 @@ and a 1 MB response limit. Location search is explicit (up to five results).
 The plugin refreshes on initialization, user request, location change and the
 configured automatic interval (15/30/60 minutes); the toggle disables the
 periodic timer, not explicitly requested or initialization requests. A fresh
-same-place cache avoids repeated regular forecast downloads. Cache and
+same-place cache avoids repeated regular forecast downloads. Marine requests
+are disabled when the Waves section is hidden; a separate 15-minute cache
+also records unavailable marine forecasts. Cache and
 preference writes use local file locks and atomic replacement.
 
 ## Local files
@@ -33,8 +36,9 @@ State root follows `XDG_STATE_HOME`, defaulting to `~/.local/state`.
 | Path under state root | Contents |
 | --- | --- |
 | `omweather/cache.json` | One last compatible normalized forecast, location name and coordinates, update timestamp |
+| `omweather/marine.json` | Latest nearby marine forecast or unavailable result, coordinates, timezone, first forecast date and timestamp |
 | `omweather/preferences.json` | Up to 30 saved locations and display/refresh preferences |
-| `omweather/cache.lock`, `omweather/preferences.lock` | Local serialization locks |
+| `omweather/cache.lock`, `omweather/preferences.lock`, `omweather/marine.lock` | Local serialization locks |
 | `omweather/backups/` | Local developer installer read-only configuration backups (and historical legacy backups) |
 | `omarchy/settings/weather.json` | Current shared weather location used by Omarchy |
 
