@@ -1,7 +1,7 @@
 # omWeather development
 
 Read the Omarchy and omarchy-shell-plugin-development skills. Edit source here,
-not the installed copy or packaged shell. Use `python3 install.py`; updates
+not the installed copy or packaged shell. Use `python3 install.py` from a clean committed local checkout; it uses the official Git add/update commands and preserves the migrated ID. Updates
 restart the shell, so mention possible RAM-only draft loss first. Preserve the
 bar slot and unrelated shell.json settings. No external writes except the
 explicit local location/preferences controls. Backend stdout is JSON only.

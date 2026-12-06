@@ -9,7 +9,7 @@ import qs.Ui as Ui
 
 Ui.BarWidget {
     id: root
-    moduleName: "klaus.omweather"
+    moduleName: "klausleopold.omweather"
     implicitWidth: button.implicitWidth
     implicitHeight: button.implicitHeight
     property bool opened: false
@@ -101,7 +101,7 @@ Ui.BarWidget {
     }
     function toggle() { opened ? close() : open() }
     IpcHandler {
-        target: "klaus.omweather"
+        target: "klausleopold.omweather"
         function locations(): void {
             root.open()
             Qt.callLater(function() { locationPicker.open() })
