@@ -170,7 +170,7 @@ Column {
                 ctx.stroke()
                 ctx.fillStyle = root.muted
                 ctx.textAlign = "right"
-                ctx.fillText(Commons.I18n.formatNumber(tick) + root.tickSuffix, left - Commons.Style.space(8), y(tick))
+                ctx.fillText(Number(tick).toLocaleString(Qt.locale(root.formatLocale), "f", 0) + root.tickSuffix, left - Commons.Style.space(8), y(tick))
             }
             function curve(field, color, alpha) {
                 ctx.strokeStyle = color
@@ -210,7 +210,7 @@ Column {
                     if (typeof value !== "number" || !isFinite(value)) continue
                     ctx.fillStyle = k === 0 ? root.maximumColor : root.minimumColor
                     ctx.globalAlpha = k === 0 ? 1 : 0.8
-                    ctx.fillText(Commons.I18n.formatNumber(Math.round(value) || 0) + root.valueSuffix, x(i), y(value) + (k === 0 ? -1 : 1) * Commons.Style.space(13))
+                    ctx.fillText(Number(Math.round(value) || 0).toLocaleString(Qt.locale(root.formatLocale), "f", 0) + root.valueSuffix, x(i), y(value) + (k === 0 ? -1 : 1) * Commons.Style.space(13))
                 }
             }
             ctx.globalAlpha = 1
@@ -259,7 +259,7 @@ Column {
                     anchors.horizontalCenter: parent.horizontalCenter
                     horizontalAlignment: Text.AlignHCenter
                     font.pixelSize: Math.max(8, Commons.Style.font.caption - 1)
-                    text: typeof modelData.sunshineHours === "number" ? Commons.I18n.formatNumber(modelData.sunshineHours, 1) + "h" : "—"
+                    text: typeof modelData.sunshineHours === "number" ? Number(modelData.sunshineHours).toLocaleString(Qt.locale(root.formatLocale), "f", 1) + "h" : "—"
                 }
             }
         }

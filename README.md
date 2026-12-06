@@ -90,3 +90,12 @@ The wind chart uses full-day `wind_speed_10m_max` and `wind_gusts_10m_max`
 from the same GeoSphere seamless response, in km/h; missing gusts leave gaps.
 Böen/gusts are accent-colored, wind speed uses the foreground color.
 `omarchy-shell klaus.omweather wind` opens at the wind chart.
+
+## Display settings (development branch)
+
+The gear offers system/English/German language, metric/imperial presets or
+individually selected units, 12/24-hour time, refresh intervals and initial
+chart expansion. Temperature, wind, precipitation and surface pressure
+are converted at display time; forecast cache values remain metric.
+The forecast requests the selected location's timezone automatically.
+Author: Klaus Leopold (GitHub: @klausleopold).

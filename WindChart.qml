@@ -2,8 +2,11 @@ import QtQuick
 import qs.Commons as Commons
 
 TemperatureChart {
-    Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
-    title: strings.t("wind_chart")
+    id: root
+    property string language: "system"
+    property string unit: "km/h"
+    LocalStrings { id: strings; language: root.language }
+    title: strings.t("wind_chart").arg(unit)
     maximumLabel: strings.t("gusts")
     minimumLabel: strings.t("wind_speed")
     upperField: "gusts"
@@ -11,7 +14,7 @@ TemperatureChart {
     decorations: false
     valueSuffix: ""
     tickSuffix: ""
-    tickStep: 10
+    tickStep: unit === "m/s" ? 2 : 10
     zeroBaseline: true
-    caption: strings.t("wind_chart_caption")
+    caption: strings.t("wind_chart_caption").arg(unit)
 }

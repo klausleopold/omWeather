@@ -24,6 +24,27 @@ def fixture():
 
 
 class WeatherTests(unittest.TestCase):
+    def test_display_preferences_are_validated_and_persisted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, prefs = Path(tmp)/"location.json", Path(tmp)/"prefs.json"
+            with patch.object(b, "LOCATION", loc), patch.object(b, "PREFS", prefs):
+                b.main({"action":"preferences", "display":{"language":"en","temperatureUnit":"F","refreshMinutes":30}})
+                result = b.main({"action":"preferences", "display":{"windUnit":"kn","rainUnit":"invalid","rainExpanded":False}})
+                settings = result["preferences"]
+                self.assertEqual(settings["language"], "en")
+                self.assertEqual(settings["temperatureUnit"], "F")
+                self.assertEqual(settings["rainUnit"], "mm")
+                self.assertEqual(settings["refreshMinutes"], 30)
+                self.assertFalse(settings["rainExpanded"])
+                self.assertEqual(b.preferences()["windUnit"], "kn")
+
+    def test_location_timezone(self):
+        data = fixture()
+        data["timezone"] = "America/New_York"
+        result = b.normalize(data, {"name":"New York"})
+        self.assertEqual(result["timezone"], "America/New_York")
+        self.assertIn(dt.datetime.fromisoformat(result["updated"]).utcoffset(), (dt.timedelta(hours=-4), dt.timedelta(hours=-5)))
+
     def test_days_and_bins(self):
         r = b.normalize(fixture(), {"name": "<img src=https://example.invalid/x>"})
         self.assertEqual(len(r["days"]), 14)

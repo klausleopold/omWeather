@@ -1,4 +1,5 @@
 import QtQuick
+import "Display.js" as Display
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Quickshell
@@ -26,15 +27,31 @@ Ui.BarWidget {
     readonly property string backend: decodeURIComponent(Qt.resolvedUrl("backend.py").toString().replace(/^file:\/\//, ""))
     readonly property color foreground: Commons.Color.popups.text
     readonly property color muted: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.58)
-    Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+    property var display: ({language:"system", temperatureUnit:"C", windUnit:"km/h", rainUnit:"mm", pressureUnit:"hPa", refreshMinutes:15, clockFormat:"system", temperatureExpanded:true, windExpanded:true, rainExpanded:true})
+    readonly property var chartDays: Display.days(report ? report.days : [], display)
+    LocalStrings { id: strings; language: root.display.language }
+    function setting(key, value) {
+        var change = {}; change[key] = value
+        run({action:"preferences", display:change})
+    }
+    function preset(imperial) {
+        run({action:"preferences", display:{temperatureUnit:imperial?"F":"C", windUnit:imperial?"mph":"km/h", rainUnit:imperial?"in":"mm", pressureUnit:imperial?"inHg":"hPa"}})
+    }
+    function rounded(value, unit, digits) { return number(Display.convert(value, unit), digits) }
+    function amount(value) { return rounded(value, display.rainUnit, display.rainUnit === "in" ? 2 : 1) + " " + display.rainUnit }
+    function timeLabel(value) {
+        if (!value || (display.clockFormat !== "12" && !(display.clockFormat === "system" && /AP|ap/.test(Qt.locale(strings.formatLocale).timeFormat(Locale.ShortFormat))))) return value
+        var hour = Number(value.slice(0,2))
+        return (hour % 12 || 12) + value.slice(2) + (hour < 12 ? " AM" : " PM")
+    }
 
     function number(value, decimals) {
         if (value === null || value === undefined) return "—"
         var digits = decimals || 0
         var scale = Math.pow(10, digits)
-        return Commons.I18n.formatNumber(Math.round(value * scale) / scale || 0, digits)
+        return (Math.round(value * scale) / scale || 0).toLocaleString(Qt.locale(strings.formatLocale), "f", digits)
     }
-    function temp(value) { return number(value) + "°" }
+    function temp(value) { return value === null || value === undefined ? "—" : rounded(value, display.temperatureUnit, 0) + "°" + display.temperatureUnit }
     function category(code) {
         if (code === null || code === undefined) return "unknown"
         if (code === 0) return "clear"
@@ -54,13 +71,18 @@ Ui.BarWidget {
     }
     function dayLabel(date, index) {
         var d = new Date(date + "T12:00:00")
-        var locale = Qt.locale(Commons.I18n.formatLocale)
+        var locale = Qt.locale(strings.formatLocale)
         return (index === 0 ? strings.t("today") : index === 1 ? strings.t("tomorrow") : locale.toString(d, "dddd")) + " · " + locale.toString(d, "dd.MM.")
     }
     function forecastHours(day) {
-        var today = Qt.formatDateTime(clockNow, "yyyy-MM-dd")
+        var updated = root.report && root.report.updated
+        if (!updated) return day.hours
+        var offset = /([+-])(\d\d):(\d\d)$/.exec(updated)
+        var minutes = offset ? (offset[1] === "-" ? -1 : 1) * (Number(offset[2])*60 + Number(offset[3])) : 0
+        var local = new Date(clockNow.getTime() + minutes * 60000)
+        var today = local.toISOString().slice(0,10)
         if (day.date !== today) return day.hours
-        var hour = clockNow.getHours()
+        var hour = local.getUTCHours()
         return day.hours.filter(function(entry) { return parseInt(entry.time.slice(0, 2), 10) >= hour })
     }
     function run(request) {
@@ -124,11 +146,11 @@ Ui.BarWidget {
     Timer {
         interval: 60000
         repeat: true
-        running: true
+        running: root.opened
         onTriggered: root.clockNow = new Date()
     }
     Timer {
-        interval: 900000
+        interval: root.display.refreshMinutes * 60000
         repeat: true
         running: root.autoRefresh
         onTriggered: root.run({action: "fetch"})
@@ -148,6 +170,11 @@ Ui.BarWidget {
                     else if (root.pending.action === "location") root.report = null
                     if (reply.results) root.results = reply.results
                     if (reply.preferences) {
+                        var previous = root.display
+                        root.display = reply.preferences
+                        if (previous.temperatureExpanded !== root.display.temperatureExpanded || root.pending.action !== "preferences" && !root.report) temperatureChart.expanded = root.display.temperatureExpanded
+                        if (previous.windExpanded !== root.display.windExpanded) windChart.expanded = root.display.windExpanded
+                        if (previous.rainExpanded !== root.display.rainExpanded) rainChart.expanded = root.display.rainExpanded
                         root.autoRefresh = reply.preferences.autoRefresh
                         root.locations = reply.preferences.locations || []
                         root.selectedLocation = reply.preferences.selectedLocation || ""
@@ -226,8 +253,8 @@ Ui.BarWidget {
                 Layout.fillWidth: true
                 RowLayout {
                     Layout.fillWidth: true
-                    Ui.TextField { id: city; Layout.fillWidth: true; placeholderText: strings.t("city"); onAccepted: root.run({action: "search", query: text}) }
-                    Ui.Button { text: strings.t("search"); focusable: true; foreground: root.foreground; enabled: !worker.running; onClicked: root.run({action: "search", query: city.text}) }
+                    Ui.TextField { id: city; Layout.fillWidth: true; placeholderText: strings.t("city"); onAccepted: root.run({action: "search", query: text, language: strings.effectiveLanguage}) }
+                    Ui.Button { text: strings.t("search"); focusable: true; foreground: root.foreground; enabled: !worker.running; onClicked: root.run({action: "search", query: city.text, language: strings.effectiveLanguage}) }
                 }
                 Repeater {
                     model: root.results
@@ -243,9 +270,48 @@ Ui.BarWidget {
                     }
                 }
                 RowLayout {
-                    Ui.Button { text: strings.t(root.autoRefresh ? "auto_on" : "auto_off"); foreground: root.foreground; focusable: true; enabled: !worker.running; onClicked: root.run({action: "preferences", autoRefresh: !root.autoRefresh}) }
+                    Ui.Button { text: strings.t(root.autoRefresh ? "auto_on" : "auto_off").arg(root.display.refreshMinutes); foreground: root.foreground; focusable: true; enabled: !worker.running; onClicked: root.run({action: "preferences", autoRefresh: !root.autoRefresh}) }
                     Ui.Button { text: strings.t("refresh"); foreground: root.foreground; focusable: true; enabled: !worker.running; onClicked: root.run({action: "fetch", force: true}) }
                 }
+                RowLayout {
+                    Ui.Button { text: strings.t("metric"); focusable: true; enabled: !worker.running; onClicked: root.preset(false) }
+                    Ui.Button { text: strings.t("imperial"); focusable: true; enabled: !worker.running; onClicked: root.preset(true) }
+                }
+                GridLayout {
+                    columns: 2
+                    Layout.fillWidth: true
+                    Repeater {
+                        model: [
+                            {key:"language", values:["system","en","de"], labels:[strings.t("system"),"English","Deutsch"]},
+                            {key:"temperatureUnit", values:["C","F"], labels:["°C","°F"]},
+                            {key:"windUnit", values:["km/h","m/s","mph","kn"]},
+                            {key:"rainUnit", values:["mm","in"]},
+                            {key:"pressureUnit", values:["hPa","inHg","mmHg"]},
+                            {key:"clockFormat", values:["system","12","24"], labels:[strings.t("system"),"12 h","24 h"]},
+                            {key:"refreshMinutes", values:[15,30,60]},
+                            {key:"temperatureExpanded", values:[true,false], labels:[strings.t("expanded"),strings.t("collapsed")]},
+                            {key:"windExpanded", values:[true,false], labels:[strings.t("expanded"),strings.t("collapsed")]},
+                            {key:"rainExpanded", values:[true,false], labels:[strings.t("expanded"),strings.t("collapsed")]}
+                        ]
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Label { text: strings.t(modelData.key); Layout.fillWidth: true }
+                            Ui.Dropdown {
+                                showLabel: false
+                                enabled: !worker.running
+                                options: modelData.values.map(function(v,i){return {value:String(v),label:modelData.labels ? modelData.labels[i] : String(v)}})
+                                value: String(root.display[modelData.key])
+                                onChanged: function(v) {
+                                    var selected = modelData.values.find(function(x){return String(x) === v})
+                                    root.setting(modelData.key, selected)
+                                    value = Qt.binding(function(){return String(root.display[modelData.key])})
+                                }
+                            }
+                        }
+                    }
+                }
+                Label { text: strings.t("about"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: root.muted }
                 Label { text: strings.t("privacy"); Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: Commons.Style.font.caption; color: root.muted }
             }
             RowLayout {
@@ -254,13 +320,14 @@ Ui.BarWidget {
                 spacing: Commons.Style.space(18)
                 Label { text: root.current ? root.icon(root.current.weather_code, root.current.is_day === 0) : ""; font.pixelSize: Commons.Style.space(48) }
                 ColumnLayout {
-                    Label { text: root.current ? root.temp(root.current.temperature_2m) + "C" : "—"; font.pixelSize: Commons.Style.space(34); font.bold: true }
+                    Label { text: root.current ? root.temp(root.current.temperature_2m) : "—"; font.pixelSize: Commons.Style.space(34); font.bold: true }
                     Label { text: root.current ? strings.t(root.category(root.current.weather_code)) : ""; color: root.muted }
                 }
                 Item { Layout.fillWidth: true }
                 ColumnLayout {
                     Label { text: strings.t("feels").arg(root.current ? root.temp(root.current.apparent_temperature) : "—"); color: root.muted }
-                    Label { text: strings.t("wind").arg(root.current ? root.number(root.current.wind_speed_10m) : "—"); color: root.muted }
+                    Label { text: strings.t("wind").arg(root.current ? root.rounded(root.current.wind_speed_10m, root.display.windUnit, 1) + " " + root.display.windUnit : "—"); color: root.muted }
+                    Label { text: strings.t("pressure").arg(root.current ? root.rounded(root.current.surface_pressure, root.display.pressureUnit, 1) + " " + root.display.pressureUnit : "—"); color: root.muted }
                     Label { text: strings.t("humidity").arg(root.current ? root.number(root.current.relative_humidity_2m) : "—"); color: root.muted }
                 }
             }
@@ -280,7 +347,9 @@ Ui.BarWidget {
                         id: temperatureChart
                         onHeaderFocused: header => root.revealHeader(header)
                         width: parent.width
-                        days: root.report ? root.report.days : []
+                        days: root.chartDays
+                        formatLocale: strings.formatLocale
+                        valueSuffix: "°" + root.display.temperatureUnit
                         title: strings.t("temperature_chart")
                         maximumLabel: strings.t("maximum")
                         minimumLabel: strings.t("minimum")
@@ -289,15 +358,21 @@ Ui.BarWidget {
                     }
                     WindChart {
                         id: windChart
+                        language: root.display.language
+                        unit: root.display.windUnit
                         width: parent.width
-                        days: root.report ? root.report.days : []
+                        days: root.chartDays
+                        formatLocale: strings.formatLocale
                         onHeaderFocused: header => root.revealHeader(header)
                     }
                     RainChart {
                         id: rainChart
+                        language: root.display.language
+                        unit: root.display.rainUnit
                         onHeaderFocused: header => root.revealHeader(header)
                         width: parent.width
-                        days: root.report ? root.report.days : []
+                        days: root.chartDays
+                        formatLocale: strings.formatLocale
                     }
                     Item {
                         width: parent.width
@@ -372,7 +447,7 @@ Ui.BarWidget {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: Commons.Style.space(145)
-                                        text: root.number(day.modelData.rain, 1) + " mm · " + root.number(day.modelData.probability) + " %"
+                                        text: root.amount(day.modelData.rain) + " · " + root.number(day.modelData.probability) + " %"
                                         color: root.muted
                                         horizontalAlignment: Text.AlignRight
                                     }
@@ -389,12 +464,12 @@ Ui.BarWidget {
                                         required property var modelData
                                         width: parent.width
                                         height: Commons.Style.space(31)
-                                        Label { text: modelData.time; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(58); color: root.muted }
+                                        Label { text: root.timeLabel(modelData.time); Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(58); color: root.muted }
                                         Label { text: root.icon(modelData.code, false); horizontalAlignment: Text.AlignHCenter; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(25) }
                                         Label { text: strings.t(root.category(modelData.code)); Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 0; font.pixelSize: Commons.Style.font.caption }
                                         Label { text: root.temp(modelData.temp); Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(48); horizontalAlignment: Text.AlignRight }
-                                        Label { text: root.number(modelData.rain, 1) + " mm · " + root.number(modelData.probability) + " %"; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(140); horizontalAlignment: Text.AlignRight; color: root.muted }
-                                        Label { text: root.number(modelData.wind) + " km/h"; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(78); horizontalAlignment: Text.AlignRight; color: root.muted }
+                                        Label { text: root.amount(modelData.rain) + " · " + root.number(modelData.probability) + " %"; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(140); horizontalAlignment: Text.AlignRight; color: root.muted }
+                                        Label { text: root.rounded(modelData.wind, root.display.windUnit, 1) + " " + root.display.windUnit; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(78); horizontalAlignment: Text.AlignRight; color: root.muted }
                                     }
                                 }
                             }
@@ -411,7 +486,7 @@ Ui.BarWidget {
                 font.pixelSize: Commons.Style.font.caption
             }
             RowLayout {
-                Label { text: root.report ? strings.t("updated").arg(root.report.updated.slice(11, 16)) : ""; color: root.muted; font.pixelSize: Commons.Style.font.caption; Layout.fillWidth: true }
+                Label { text: root.report ? strings.t("updated").arg(root.timeLabel(root.report.updated.slice(11, 16))).arg(root.report.timezone || "Europe/Vienna") : ""; color: root.muted; font.pixelSize: Commons.Style.font.caption; Layout.fillWidth: true }
                 Label { text: strings.t("uncertainty"); color: root.muted; font.pixelSize: Commons.Style.font.caption }
             }
         }

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
@@ -26,9 +27,14 @@ def read(path, fallback):
 
 def save(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(value, ensure_ascii=False))
-    temp.replace(path)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            json.dump(value, stream, ensure_ascii=False, allow_nan=False)
+            stream.flush()
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
 
 
 def request(host, path, params):
@@ -56,6 +62,8 @@ def probability_at(series, index):
 
 def normalize(data, location):
     daily, hourly = data["daily"], data["hourly"]
+    timezone = data.get("timezone", "Europe/Vienna")
+    zone = ZoneInfo(timezone)
     if len(daily["time"]) != 14 or not 300 <= len(hourly["time"]) <= 350:
         raise ValueError("incomplete forecast")
     days = []
@@ -90,31 +98,33 @@ def normalize(data, location):
                          "rain": round(sum(amounts), 2) if amounts and all(x is not None for x in amounts) else None})
         day["hours"] = rows
         days.append(day)
-    current = {key: number(data["current"].get(key)) for key in ["temperature_2m", "apparent_temperature", "relative_humidity_2m", "weather_code", "is_day", "wind_speed_10m"]}
+    current = {key: number(data["current"].get(key)) for key in ["temperature_2m", "apparent_temperature", "relative_humidity_2m", "weather_code", "is_day", "wind_speed_10m", "surface_pressure"]}
     current["time"] = str(data["current"]["time"])[:16]
     return {"location": str(location["name"])[:120], "current": current, "days": days,
-            "updated": dt.datetime.now(ZoneInfo("Europe/Vienna")).isoformat(timespec="minutes"), "stale": False}
+            "updated": dt.datetime.now(zone).isoformat(timespec="minutes"), "timezone": timezone, "stale": False}
 
 
 def fetch(force=False):
     location = read(LOCATION, {})
+    location = location if isinstance(location, dict) else {}
     lat, lon = number(location.get("latitude")), number(location.get("longitude"))
     if lat is None or lon is None or not -90 <= lat <= 90 or not -180 <= lon <= 180:
         raise ValueError("location_required")
     key = [lat, lon, str(location.get("name", ""))[:120]]
     cached = read(CACHE, {})
+    cached = cached if isinstance(cached, dict) else {}
     now = dt.datetime.now().timestamp()
-    if not force and cached.get("schema") == 6 and cached.get("key") == key and now - cached.get("timestamp", 0) < 900:
+    if not force and cached.get("schema") == 7 and cached.get("key") == key and now - cached.get("timestamp", 0) < 900:
         return cached["report"]
     try:
         data = request("api.open-meteo.com", "/v1/forecast", {
             "latitude": lat, "longitude": lon, "models": "geosphere_seamless",
-            "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m",
+            "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,surface_pressure",
             "hourly": "temperature_2m,weather_code,precipitation,wind_speed_10m,precipitation_probability",
             "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,precipitation_probability_max,sunshine_duration,daylight_duration",
-            "wind_speed_unit": "kmh", "forecast_days": 14, "timezone": "Europe/Vienna"})
+            "wind_speed_unit": "kmh", "forecast_days": 14, "timezone": "auto"})
         report = normalize(data, location)
-        save(CACHE, {"schema": 6, "key": key, "timestamp": now, "report": report})
+        save(CACHE, {"schema": 7, "key": key, "timestamp": now, "report": report})
         return report
     except Exception:
         if cached.get("key") == key and "report" in cached:
@@ -133,6 +143,24 @@ def clean_location(value):
     return {"name": name, "latitude": lat, "longitude": lon, "value": f"{lat:.6f},{lon:.6f}"}
 
 
+CHOICES = {
+    "language": ("system", "en", "de"),
+    "temperatureUnit": ("C", "F"),
+    "windUnit": ("km/h", "m/s", "mph", "kn"),
+    "rainUnit": ("mm", "in"),
+    "pressureUnit": ("hPa", "inHg", "mmHg"),
+    "clockFormat": ("system", "12", "24"),
+    "refreshMinutes": (15, 30, 60),
+    "temperatureExpanded": (True, False),
+    "windExpanded": (True, False),
+    "rainExpanded": (True, False),
+}
+
+def display_preferences(raw):
+    return {key: raw[key] if key in raw and type(raw[key]) is type(values[0])
+            and raw[key] in values else values[0] for key, values in CHOICES.items()}
+
+
 def preferences():
     raw = read(PREFS, {})
     if not isinstance(raw, dict):
@@ -146,7 +174,7 @@ def preferences():
             locations.append(location)
     # Keep saved ordering stable; the current place is appended only if new.
     locations.sort(key=lambda x: next((i for i, old in enumerate(saved[:30]) if isinstance(old, dict) and old.get("value") == x["value"]), 30) if isinstance(saved, list) else 30)
-    return {"autoRefresh": raw.get("autoRefresh", True) is not False,
+    return {**display_preferences(raw), "autoRefresh": raw.get("autoRefresh", True) is not False,
             "locations": locations[:30], "selectedLocation": current["value"] if current else ""}
 
 
@@ -156,7 +184,7 @@ def main(req):
         query = str(req.get("query", "")).strip()[:100]
         if len(query) < 2:
             return {"results": []}
-        data = request("geocoding-api.open-meteo.com", "/v1/search", {"name": query, "count": 5, "language": "de", "format": "json"})
+        data = request("geocoding-api.open-meteo.com", "/v1/search", {"name": query, "count": 5, "language": req.get("language") if req.get("language") in ("en", "de") else "en", "format": "json"})
         return {"results": [{"name": str(x["name"])[:100], "region": str(x.get("admin1", x.get("country", "")))[:100],
                              "latitude": x["latitude"], "longitude": x["longitude"]} for x in data.get("results", [])[:5]]}
     if action == "location":
@@ -180,7 +208,11 @@ def main(req):
             return {"report": None, "preferences": prefs, "error": "network_error"}
     if action == "preferences":
         prefs = preferences()
-        prefs["autoRefresh"] = req.get("autoRefresh") is True
+        if isinstance(req.get("autoRefresh"), bool):
+            prefs["autoRefresh"] = req["autoRefresh"]
+        changes = req.get("display", {})
+        if isinstance(changes, dict):
+            prefs.update(display_preferences({**prefs, **changes}))
         save(PREFS, prefs)
         return {"preferences": prefs}
     prefs = preferences()

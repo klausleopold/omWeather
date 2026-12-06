@@ -18,7 +18,9 @@ Column {
     spacing: Commons.Style.space(8)
     topPadding: Commons.Style.space(22)
     visible: days.length > 0
-    Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+    property string language: "system"
+    property string unit: "mm"
+    LocalStrings { id: strings; language: root.language }
     function diagnostics() {
         var origin = chart.mapToGlobal(0, 0)
         return {x: origin.x, y: origin.y, width: chart.width, height: chart.height,
@@ -26,7 +28,7 @@ Column {
                 index: hoveredIndex, expanded: expanded, sectionHeight: height}
     }
     function valid(value) { return typeof value === "number" && isFinite(value) }
-    function number(value, digits) { return valid(value) ? Commons.I18n.formatNumber(value, digits || 0) : "—" }
+    function number(value, digits) { return valid(value) ? Number(value).toLocaleString(Qt.locale(root.formatLocale), "f", digits || 0) : "—" }
     onDaysChanged: chart.requestPaint()
     onBarColorChanged: chart.requestPaint()
     onLineColorChanged: chart.requestPaint()
@@ -44,7 +46,7 @@ Column {
         spacing: root.spacing
         visible: root.expanded
         onVisibleChanged: if (visible) chart.requestPaint()
-    Label { width: parent.width; text: strings.t("rain_legend"); font.pixelSize: Commons.Style.font.caption; color: root.muted }
+    Label { width: parent.width; text: strings.t("rain_legend").arg(root.unit); font.pixelSize: Commons.Style.font.caption; color: root.muted }
     Canvas {
         id: chart
         width: parent.width
@@ -63,7 +65,7 @@ Column {
             var maxValue = 0
             for (var i = 0; i < root.days.length; i++)
                 if (root.valid(root.days[i].rain)) maxValue = Math.max(maxValue, root.days[i].rain)
-            var ceiling = Math.max(1, Math.ceil(maxValue * 2) / 2)
+            var ceiling = root.unit === "in" ? Math.max(0.1, Math.ceil(maxValue * 10) / 10) : Math.max(1, Math.ceil(maxValue * 2) / 2)
             function x(index) { return left + (index + 0.5) * cell }
             function amountY(value) { return bottom - value / ceiling * (bottom - top) }
             function chanceY(value) { return bottom - value / 100 * (bottom - top) }
@@ -72,7 +74,7 @@ Column {
             ctx.lineWidth = 1
             ctx.fillStyle = root.muted
             ctx.textAlign = "right"
-            ctx.fillText("mm", left - Commons.Style.space(7), top - Commons.Style.space(20))
+            ctx.fillText(root.unit, left - Commons.Style.space(7), top - Commons.Style.space(20))
             ctx.textAlign = "left"
             ctx.fillText("%", right + Commons.Style.space(7), top - Commons.Style.space(20))
             for (var tick = 0; tick <= 4; tick++) {
@@ -81,7 +83,7 @@ Column {
                 ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke()
                 ctx.fillStyle = root.muted
                 ctx.textAlign = "right"
-                ctx.fillText(root.number(ceiling * tick / 4, 1), left - Commons.Style.space(7), y)
+                ctx.fillText(root.number(ceiling * tick / 4, root.unit === "in" ? 2 : 1), left - Commons.Style.space(7), y)
                 ctx.textAlign = "left"
                 ctx.fillText(root.number(25 * tick), right + Commons.Style.space(7), y)
             }
@@ -121,7 +123,7 @@ Column {
                 ctx.fillStyle = root.lineColor
                 ctx.fillText(root.number(day.probability) + "%", x(i), y - Commons.Style.space(23))
                 ctx.fillStyle = root.barColor
-                ctx.fillText(root.number(day.rain, 1), x(i), y - Commons.Style.space(10))
+                ctx.fillText(root.number(day.rain, root.unit === "in" ? 2 : 1), x(i), y - Commons.Style.space(10))
             }
             ctx.font = Commons.Style.font.caption + 'px "' + Commons.Style.font.family + '"'
             ctx.fillStyle = root.muted
@@ -150,7 +152,7 @@ Column {
                     if (root.hoveredIndex < 0 || root.hoveredIndex >= root.days.length) return ""
                     var day = root.days[root.hoveredIndex]
                     return Qt.locale(root.formatLocale).toString(new Date(day.date + "T12:00:00"), "ddd dd.MM.") + "\n"
-                        + strings.t("rain_hover").arg(root.number(day.rain, 1)).arg(root.number(day.probability))
+                        + strings.t("rain_hover").arg(root.number(day.rain, root.unit === "in" ? 2 : 1)).arg(root.number(day.probability)).arg(root.unit)
                 }
             }
         }
