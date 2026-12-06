@@ -13,9 +13,7 @@ coordinates, saved places, shell configuration, keys or unredacted desktop
 images. Wait for the maintainer to agree on disclosure timing before publishing
 vulnerability details.
 
-The project is currently preparing its first release, with no published
-supported version. Once released, security fixes will target the current
-supported version. This is a volunteer-maintained project; no response-time
+Security fixes target the latest stable release. This is a volunteer-maintained project; no response-time
 or support SLA is promised.
 
 ## Trust boundary
