@@ -4,9 +4,9 @@ A native weather widget for the [Omarchy](https://omarchy.org/) desktop,
 built with Quickshell. See current conditions and a compact, interactive
 14-day forecast without leaving your desktop.
 
-![Current conditions, 14-day temperature trend and sunshine duration](preview.png)
+![Current conditions, temperature and sunshine trend, and coastal wave chart](preview.png)
 
-## Features
+## Features in v1.1.0
 
 - Current modelled temperature, feels-like temperature, weather condition,
   humidity, surface pressure and wind.
@@ -94,11 +94,16 @@ converted for display without fetching new data; the cache stays metric.
 
 ![Expanded two-hour forecast](docs/screenshots/daily-details.png)
 
-![Settings and display preferences](docs/screenshots/settings.png)
+![Coastal wave chart with direction, period and estimated wave power](docs/screenshots/waves.png)
 
-All images are cropped from the running plugin, not mockups. Private location
-names, surrounding desktop content and image metadata have been omitted.
-Forecast values are examples from the capture, not a current forecast.
+![Customizable forecast section settings](docs/screenshots/sections.png)
+
+The images show actual plugin components, not mockups. The marine chart and
+section settings were rendered with illustrative data in an isolated
+Quickshell window; other images are cropped from the running plugin. The
+preview combines the temperature and marine views. No private location names,
+surrounding desktop content or image metadata are included. Values are
+illustrative, not a current forecast.
 
 ## How to interpret the data
 
@@ -136,7 +141,7 @@ Forecasts use [Open-Meteo](https://open-meteo.com/) with the
 depends on the location. Weather data attribution: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The source is also credited in the plugin.
 
-Forecast calls send the selected coordinates to Open-Meteo. Location search
+Weather and optional marine forecast calls send the selected coordinates to Open-Meteo. Location search
 sends the entered query to Open-Meteo's geocoding endpoint. There is no IP
 geolocation, analytics, advertising or account tracking in omWeather.
 The provider receives normal network request information, including IP address.
@@ -149,6 +154,8 @@ The default refresh is every 15 minutes while the shell runs; choose 30/60
 minutes or disable automatic refresh under settings. A fresh same-location
 cache is reused for 15 minutes. On a failed request the last compatible cache
 for that place is marked stale; another place's forecast is never substituted.
+Marine data has an independent 15-minute cache; unavailable or failed marine
+requests do not prevent the terrestrial forecast from being displayed.
 See the [privacy and data handling details](docs/privacy.md).
 
 ## Development and support

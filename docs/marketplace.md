@@ -65,3 +65,18 @@ either write. It refuses old IDs before deployment, rechecks before native
 placement, and leaves recovery to Omarchy commands. See
 [development and manual migration](development.md). Existing permanent-ID
 installations and runtime weather data are unaffected.
+
+
+## Updating the existing listing
+
+The [initial submission](https://github.com/omacom/omarchy-plugin-marketplace/issues/17102)
+was published with maintainer-reviewed verification for v1.0.1.
+Use the [existing listing](https://omarchyplugins.com/plugin.html?id=klausleopold.omweather)
+and the [verification form](https://github.com/omacom/omarchy-plugin-marketplace/issues/new?template=verify-plugin.yml)
+with **Verify and publish a newer upstream commit**, the unchanged plugin ID,
+repository URL and full SHA of the new release on the default branch. The
+previous snapshot remains recorded until compatibility checks, the baseline,
+maintainer approval and publication succeed. See the official
+[verification guide](https://github.com/omacom/omarchy-plugin-marketplace/blob/main/VERIFICATION.md).
+Do not create a duplicate initial submission or advance main during review
+unless intentionally updating the target commit.
