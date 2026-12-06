@@ -296,7 +296,27 @@ Ui.BarWidget {
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true
-                            Label { text: strings.t(modelData.key); Layout.fillWidth: true }
+                            Label {
+                                id: settingLabel
+                                text: strings.t(modelData.key)
+                                Layout.fillWidth: true
+                                HoverHandler { id: settingHover }
+                                Controls.ToolTip {
+                                    visible: settingLabel.truncated && settingHover.hovered
+                                    delay: 400
+                                    padding: Commons.Style.space(6)
+                                    background: Rectangle {
+                                        color: Commons.Color.popups.background
+                                        border.color: Commons.Color.popups.border
+                                        radius: Commons.Style.cornerRadius
+                                    }
+                                    contentItem: Label {
+                                        text: settingLabel.text
+                                        font.pixelSize: Commons.Style.font.caption
+                                        elide: Text.ElideNone
+                                    }
+                                }
+                            }
                             Ui.Dropdown {
                                 showLabel: false
                                 enabled: !worker.running
