@@ -7,6 +7,12 @@ Column {
     property var days: []
     property bool expanded: true
     property bool decorations: true
+    property int valueDecimals: 0
+    property int tickDecimals: 0
+    property real boundPadding: 1
+    property bool marineDetails: false
+    property string periodLabel: ""
+    property string directionLabel: ""
     property string upperField: "max"
     property string lowerField: "min"
     property string valueSuffix: "°C"
@@ -53,8 +59,8 @@ Column {
             if (typeof days[i][root.upperField] === "number" && isFinite(days[i][root.upperField])) values.push(days[i][root.upperField])
         }
         if (!values.length) return null
-        return {low: zeroBaseline ? 0 : Math.floor((Math.min.apply(null, values) - 1) / tickStep) * tickStep,
-                high: Math.ceil((Math.max.apply(null, values) + 1) / tickStep) * tickStep}
+        return {low: zeroBaseline ? 0 : Math.floor((Math.min.apply(null, values) - boundPadding) / tickStep) * tickStep,
+                high: Math.ceil((Math.max.apply(null, values) + boundPadding) / tickStep) * tickStep}
     }
     function pointAt(px, py) {
         var bounds = chartBounds()
@@ -172,7 +178,7 @@ Column {
                 ctx.stroke()
                 ctx.fillStyle = root.muted
                 ctx.textAlign = "right"
-                ctx.fillText(Number(tick).toLocaleString(Qt.locale(root.formatLocale), "f", 0) + root.tickSuffix, left - Commons.Style.space(8), y(tick))
+                ctx.fillText(Number(tick).toLocaleString(Qt.locale(root.formatLocale), "f", root.tickDecimals) + root.tickSuffix, left - Commons.Style.space(8), y(tick))
             }
             function curve(field, color, alpha) {
                 ctx.strokeStyle = color
@@ -212,7 +218,7 @@ Column {
                     if (typeof value !== "number" || !isFinite(value)) continue
                     ctx.fillStyle = k === 0 ? root.maximumColor : root.minimumColor
                     ctx.globalAlpha = k === 0 ? 1 : 0.8
-                    ctx.fillText(Number(Math.round(value) || 0).toLocaleString(Qt.locale(root.formatLocale), "f", 0) + root.valueSuffix, x(i), y(value) + (k === 0 ? -1 : 1) * Commons.Style.space(13))
+                    ctx.fillText(Number(value).toLocaleString(Qt.locale(root.formatLocale), "f", root.valueDecimals) + root.valueSuffix, x(i), y(value) + (k === 0 ? -1 : 1) * Commons.Style.space(13))
                 }
             }
             ctx.globalAlpha = 1
@@ -224,6 +230,25 @@ Column {
                 if (i === days.length - 2) continue
                 var date = new Date(days[i].date + "T12:00:00")
                 ctx.fillText(Qt.locale(root.formatLocale).toString(date, "dd.MM."), x(i), bottom + Commons.Style.space(31))
+            }
+        }
+    }
+    Item {
+        width: parent.width
+        height: Commons.Style.space(42)
+        visible: root.marineDetails
+        Label { text: root.periodLabel; width: Commons.Style.space(42); font.pixelSize: Commons.Style.font.caption }
+        Label { y: Commons.Style.space(20); text: root.directionLabel; width: Commons.Style.space(42); font.pixelSize: Commons.Style.font.caption }
+        Repeater {
+            model: root.days
+            Column {
+                required property var modelData
+                required property int index
+                width: Commons.Style.space(30)
+                x: root.dayX(index, parent.width) - width / 2
+                spacing: Commons.Style.space(4)
+                Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Commons.Style.font.caption; text: typeof modelData.period === "number" ? Number(modelData.period).toLocaleString(Qt.locale(root.formatLocale), "f", 0) : "—" }
+                Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: typeof modelData.direction === "number" ? ["↑","↗","→","↘","↓","↙","←","↖"][Math.round(modelData.direction / 45) % 8] : "—" }
             }
         }
     }

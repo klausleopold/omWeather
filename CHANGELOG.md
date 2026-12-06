@@ -3,6 +3,13 @@
 All notable changes are documented here. Versioning after the first release
 will follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Add optional coastal marine forecasts (ECMWF WAM via Open-Meteo, with swell and sea temperature from Best Match).
+- Configure section visibility, ordering via drag and drop or keyboard, and
+  initial expansion in one settings list, with a section-only reset.
+- Preserve existing chart preferences and saved locations.
+
 ## [1.0.1] - 2026-12-06
 
 ### Fixed

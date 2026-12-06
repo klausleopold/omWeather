@@ -19,6 +19,8 @@ CACHE = STATE / "omweather/cache.json"
 PREFS = STATE / "omweather/preferences.json"
 LOCATION = STATE / "omarchy/settings/weather.json"
 CACHE_SCHEMA = 7
+MARINE_CACHE = STATE / "omweather/marine.json"
+SECTION_IDS = ("temperature", "wind", "rain", "forecast", "waves")
 
 
 @contextmanager
@@ -180,6 +182,124 @@ def fetch_locked(force=False):
         raise
 
 
+def nearby_sea(data, lat, lon):
+    """Reject distant water cells even when the API snaps a land coordinate."""
+    a, b = number(data.get("latitude")), number(data.get("longitude"))
+    if a is None or b is None or not -90 <= a <= 90 or not -180 <= b <= 180:
+        return False
+    dlat, dlon = math.radians(a-lat), math.radians(b-lon)
+    h = math.sin(dlat/2)**2 + math.cos(math.radians(lat))*math.cos(math.radians(a))*math.sin(dlon/2)**2
+    return 6371 * 2 * math.asin(math.sqrt(min(1, max(0, h)))) <= 20
+
+
+def direction(value):
+    v = number(value)
+    return v % 360 if v is not None and 0 <= v <= 360 else None
+
+
+def bounded(value, low, high):
+    value = number(value)
+    return value if value is not None and low <= value <= high else None
+
+
+def marine_values(row):
+    return {"height": bounded(row.get("wave_height"), 0, 40), "period": bounded(row.get("wave_period"), 0, 60),
+            "direction": direction(row.get("wave_direction")), "swell": bounded(row.get("swell_wave_height"), 0, 40),
+            "seaTemp": bounded(row.get("sea_surface_temperature"), -5, 50)}
+
+
+def marine_hours(data):
+    hourly = data.get("hourly", {})
+    times = hourly.get("time", [])
+    if not isinstance(times, list) or len(times) > 350:
+        raise ValueError("invalid marine hours")
+    hours = {}
+    for i, time in enumerate(times):
+        if not isinstance(time, str) or len(time) != 16:
+            continue
+        dt.datetime.fromisoformat(time)
+        row = {key: values[i] for key, values in hourly.items()
+               if key != "time" and isinstance(values, list) and len(values) > i}
+        hours[time] = marine_values(row)
+    return hours
+
+
+def normalize_marine(waves, extra, lat, lon, dates):
+    if not nearby_sea(waves, lat, lon):
+        return None
+    hours = marine_hours(waves)
+    if not any(row["height"] is not None and time[:10] in dates for time, row in hours.items()):
+        return None
+    current = marine_values(waves.get("current", {}))
+    if extra and nearby_sea(extra, lat, lon):
+        supplements = marine_hours(extra)
+        for time, row in hours.items():
+            for field in ("swell", "seaTemp"):
+                row[field] = supplements.get(time, {}).get(field)
+        for field in ("swell", "seaTemp"):
+            current[field] = marine_values(extra.get("current", {}))[field]
+    days = []
+    for date in dates:
+        rows = [row for time, row in hours.items() if time[:10] == date]
+        peak = max((row for row in rows if row["height"] is not None),
+                   key=lambda row: row["height"], default={})
+        days.append({"date": date, "height": peak.get("height"), "period": peak.get("period"),
+                     "direction": peak.get("direction"),
+                     "swell": max((row["swell"] for row in rows if row["swell"] is not None), default=None)})
+    return {"current": current, "days": days, "hours": hours}
+
+
+def attach_marine(report, prefs, force=False):
+    # Independent cache and error handling: a marine outage must not invalidate weather.
+    if not prefs.get("wavesVisible", True):
+        return report
+    try:
+        return attach_marine_enabled(report, force)
+    except Exception:
+        return report
+
+
+def attach_marine_enabled(report, force):
+    loc = clean_location(read(LOCATION, {}))
+    if not loc or report.get("location") != loc["name"] or not report.get("days"):
+        return report
+    lat, lon = loc["latitude"], loc["longitude"]
+    dates = [day["date"] for day in report["days"]]
+    key = [lat, lon, report["timezone"], dates[0]]
+    with state_lock(MARINE_CACHE):
+        cached = read(MARINE_CACHE, {})
+        now = dt.datetime.now().timestamp()
+        timestamp = number(cached.get("timestamp")) if isinstance(cached, dict) else None
+        if not force and timestamp is not None and cached.get("key") == key and 0 <= now-timestamp < 900:
+            marine = cached.get("marine")
+        else:
+            params = {"latitude": lat, "longitude": lon, "timezone": report["timezone"],
+                      "cell_selection": "sea", "forecast_days": 14,
+                      "hourly": "wave_height,wave_period,wave_direction",
+                      "current": "wave_height,wave_period,wave_direction", "models": "ecmwf_wam"}
+            try:
+                waves = request("marine-api.open-meteo.com", "/v1/marine", params)
+                marine = normalize_marine(waves, None, lat, lon, dates)
+                if marine:
+                    try:
+                        extra = request("marine-api.open-meteo.com", "/v1/marine",
+                                        {**params, "models": "best_match",
+                                         "hourly": "swell_wave_height,sea_surface_temperature",
+                                         "current": "swell_wave_height,sea_surface_temperature"})
+                        marine = normalize_marine(waves, extra, lat, lon, dates)
+                    except Exception:
+                        pass
+                save(MARINE_CACHE, {"key": key, "timestamp": now, "marine": marine})
+            except Exception:
+                return report
+    if not isinstance(marine, dict) or not isinstance(marine.get("current"), dict) or not isinstance(marine.get("days"), list) or not isinstance(marine.get("hours"), dict):
+        return report
+    # Keep payload bounded: only attach the marine values for existing two-hour rows.
+    return {**report, "marine": {"current": marine["current"], "days": marine["days"]},
+            "days": [{**day, "hours": [{**row, "marine": marine["hours"].get(day["date"]+"T"+row["time"])}
+                         for row in day["hours"]]} for day in report["days"]]}
+
+
 def clean_location(value):
     if not isinstance(value, dict):
         return None
@@ -201,11 +321,22 @@ CHOICES = {
     "temperatureExpanded": (True, False),
     "windExpanded": (True, False),
     "rainExpanded": (True, False),
+    "forecastExpanded": (True, False),
+    "wavesExpanded": (True, False),
+    **{section + "Visible": (True, False) for section in SECTION_IDS},
 }
 
 def display_preferences(raw):
-    return {key: raw[key] if key in raw and type(raw[key]) is type(values[0])
-            and raw[key] in values else values[0] for key, values in CHOICES.items()}
+    result = {key: raw[key] if key in raw and type(raw[key]) is type(values[0])
+              and raw[key] in values else values[0] for key, values in CHOICES.items()}
+    order = raw.get("sectionOrder", [])
+    clean = []
+    if isinstance(order, list):
+        for section in order[:30]:
+            if section in SECTION_IDS and section not in clean:
+                clean.append(section)
+    result["sectionOrder"] = clean + [section for section in SECTION_IDS if section not in clean]
+    return result
 
 
 def preferences():
@@ -257,7 +388,7 @@ def dispatch(req):
         prefs.update(locations=locations[-30:], selectedLocation=location["value"])
         save(PREFS, prefs)
         try:
-            return {"report": fetch(), "preferences": prefs}
+            return {"report": attach_marine(fetch(), prefs), "preferences": prefs}
         except Exception:
             return {"report": None, "preferences": prefs, "error": "network_error"}
     if action == "preferences":
@@ -271,7 +402,7 @@ def dispatch(req):
         return {"preferences": prefs}
     prefs = preferences()
     try:
-        return {"report": fetch(req.get("force") is True), "preferences": prefs}
+        return {"report": attach_marine(fetch(req.get("force") is True), prefs, req.get("force") is True), "preferences": prefs}
     except Exception as exc:
         return {"report": None, "preferences": prefs, "error": "location_required" if str(exc) == "location_required" else "network_error"}
 
