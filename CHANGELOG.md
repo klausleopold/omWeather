@@ -5,6 +5,8 @@ will follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Show approximate wave power (kW/m) below direction and period, with explanatory tooltips.
+
 - Add optional coastal marine forecasts (ECMWF WAM via Open-Meteo, with swell and sea temperature from Best Match).
 - Configure section visibility, ordering via drag and drop or keyboard, and
   initial expansion in one settings list, with a section-only reset.

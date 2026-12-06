@@ -80,6 +80,10 @@
   "wave_height": "Wave height",
   "swell": "Swell",
   "wave_dir_short": "From",
-  "wave_caption": "Daily maxima · period and source direction at wave peak. Waves: ECMWF WAM; swell and sea temperature: Open-Meteo Best Match (shorter availability). Not for navigation.",
-  "marine_summary": "≈ %1 · %2 s · from %3 · Sea %4"
+  "wave_caption": "Daily maxima · period, source direction and power (kW/m) at wave peak. Waves: ECMWF WAM; swell and sea temperature: Open-Meteo Best Match (shorter availability). Not for navigation.",
+  "marine_summary": "≈ %1 · %2 s · from %3 · Sea %4",
+  "wave_power": "Energy",
+  "wave_direction_help": "Direction the waves come from (arrow points towards the source).",
+  "wave_period_help": "Mean wave period: time between waves in seconds.",
+  "wave_power_help": "Estimated deep-water wave power in kW/m of wave crest, at the daily wave-height maximum."
 }

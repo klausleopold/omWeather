@@ -80,6 +80,10 @@
   "wave_height": "Wellenhöhe",
   "swell": "Dünung",
   "wave_dir_short": "Aus",
-  "wave_caption": "Tageshöchstwerte · Periode und Herkunftsrichtung zum Wellenmaximum. Wellen: ECMWF WAM; Dünung und Meerestemperatur: Open-Meteo Best Match (kürzer verfügbar). Nicht zur Navigation.",
-  "marine_summary": "≈ %1 · %2 s · aus %3 · Meer %4"
+  "wave_caption": "Tageshöchstwerte · Periode, Herkunftsrichtung und Leistung (kW/m) zum Wellenmaximum. Wellen: ECMWF WAM; Dünung und Meerestemperatur: Open-Meteo Best Match (kürzer verfügbar). Nicht zur Navigation.",
+  "marine_summary": "≈ %1 · %2 s · aus %3 · Meer %4",
+  "wave_power": "Energie",
+  "wave_direction_help": "Himmelsrichtung, aus der die Wellen kommen (Pfeil zeigt zur Herkunft).",
+  "wave_period_help": "Mittlere Wellenperiode: Zeit zwischen Wellen in Sekunden.",
+  "wave_power_help": "Geschätzte Wellenleistung in kW/m Wellenfront bei tiefem Wasser, zum Tages-Wellenmaximum."
 }
