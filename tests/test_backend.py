@@ -40,6 +40,43 @@ class WeatherTests(unittest.TestCase):
                 self.assertFalse(settings["rainExpanded"])
                 self.assertEqual(b.preferences()["windUnit"], "kn")
 
+    def test_section_preferences_migrate_and_validate(self):
+        prefs = b.display_preferences({"sectionOrder": ["waves", "rain", "waves", {}, "unknown"], "rainExpanded": False, "windVisible": False})
+        self.assertEqual(prefs["sectionOrder"], ["waves", "rain", "temperature", "wind", "forecast"])
+        self.assertFalse(prefs["rainExpanded"])
+        self.assertFalse(prefs["windVisible"])
+        self.assertTrue(prefs["wavesVisible"])
+
+    def test_section_order_and_visibility_persist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(b, "PREFS", Path(tmp)/"prefs"), patch.object(b, "LOCATION", Path(tmp)/"location"):
+                b.main({"action":"preferences","display":{"sectionOrder":["waves","forecast","rain","wind","temperature"],"wavesVisible":False,"forecastExpanded":False}})
+                b.main({"action":"preferences","display":{"temperatureUnit":"F"}})
+                prefs = b.preferences()
+                self.assertEqual(prefs["sectionOrder"][0], "waves")
+                self.assertFalse(prefs["wavesVisible"])
+                self.assertFalse(prefs["forecastExpanded"])
+                with patch.object(b, "request") as request:
+                    report = b.normalize(fixture(), {"name":"Wien"})
+                    self.assertIs(b.attach_marine(report, prefs), report)
+                    request.assert_not_called()
+
+    def test_marine_matches_nearby_grid_and_peak_hour(self):
+        wave = {"latitude":45.1, "longitude":13.6, "current":{"wave_height":0},
+                "hourly":{"time":["2026-11-02T00:00","2026-11-02T02:00"],
+                          "wave_height":[0,1.2],"wave_period":[3,7],"wave_direction":[10,270]}}
+        extra = {"latitude":45.1, "longitude":13.6, "current":{"sea_surface_temperature":16},
+                 "hourly":{"time":["2026-11-02T00:00","2026-11-02T02:00"], "swell_wave_height":[None,0.4]}}
+        self.assertIsNone(b.normalize_marine(wave, extra, 48.2, 16.3, ["2026-11-02"]))
+        report = b.normalize_marine(wave, extra, 45.08, 13.64, ["2026-11-02","2026-11-03"])
+        self.assertEqual(report["current"]["height"], 0)
+        self.assertEqual(report["current"]["seaTemp"], 16)
+        self.assertEqual(report["days"][0], {"date":"2026-11-02","height":1.2,"period":7,"direction":270,"swell":0.4})
+        self.assertIsNone(report["days"][1]["height"])
+        self.assertIsNone(report["hours"]["2026-11-02T00:00"]["swell"])
+        wave["hourly"]["wave_height"] = [None,None]
+        self.assertIsNone(b.normalize_marine(wave, extra, 45.08, 13.64, ["2026-11-02"]))
+
     def test_location_timezone(self):
         data = fixture()
         data["timezone"] = "America/New_York"

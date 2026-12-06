@@ -91,3 +91,11 @@ other windows, strip metadata and review the actual pixels before committing.
 See [privacy.md](privacy.md). Normal tests use temporary state directories
 and mock remote responses. Never commit real cache, preference files, actual
 coordinates, tokens or screenshots containing private information.
+
+### Section settings interaction test
+
+On Omarchy, run `tests/qml/run.sh` to load the real section settings
+component in a temporary offscreen Quickshell window. It sends Qt mouse
+press/move/release events to reorder the last row to the top, checks the
+retained keyboard focus via Down, and uses Tab/Space to switch visibility.
+The live shell, saved location and preferences are not modified.

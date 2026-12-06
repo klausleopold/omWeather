@@ -4,15 +4,17 @@ A native weather widget for the [Omarchy](https://omarchy.org/) desktop,
 built with Quickshell. See current conditions and a compact, interactive
 14-day forecast without leaving your desktop.
 
-![Current conditions, 14-day temperature trend and sunshine duration](preview.png)
+![Current conditions, temperature and sunshine trend, and coastal wave chart](preview.png)
 
-## Features
+## Features in v1.1.0
 
 - Current modelled temperature, feels-like temperature, weather condition,
   humidity, surface pressure and wind.
 - Fourteen full local-calendar days, with expandable two-hour forecast details.
 - Independently collapsible temperature, wind/gust and precipitation charts,
   daily weather symbols, sunshine hours and explanatory hover tooltips.
+- Optional 14-day ocean-wave chart, swell, wave period and direction, sea temperature, and marine values in two-hour rows near the coast.
+- Reorder forecast sections using drag and drop or the keyboard; set visibility and initial expansion independently.
 - Saved locations, search and a shared location with Omarchy's built-in weather.
 - System, English and German language; metric/US imperial presets and
   independent temperature, wind, precipitation and pressure units.
@@ -74,7 +76,11 @@ the local Git installer and recovery instructions.
 | Expand a day or chart | Click its header, or Tab to it and press Enter/Space |
 | Read a weather symbol | Hover over it for the localized description |
 | Navigate the forecast | Scroll, or use Page Up/Down and Home/End |
-| Change settings | Use the gear: language, units, clock, refresh and chart defaults |
+| Change settings | Use the gear: language, units, clock, refresh and sections |
+| Reorder sections | Drag the grip to another row; or Tab to the grip and use Up/Down (Home/End to move to first/last) |
+| Hide or show a section | Click its switch or focus it and press Space/Enter |
+| Set the initial expansion | Select Open/Collapsed in the Start column |
+| Reset sections | Restore defaults; other preferences remain unchanged |
 
 Settings and up to 30 saved places persist across shell restarts. Changing the
 selected place also updates the built-in Omarchy weather location. Units are
@@ -88,11 +94,16 @@ converted for display without fetching new data; the cache stays metric.
 
 ![Expanded two-hour forecast](docs/screenshots/daily-details.png)
 
-![Settings and display preferences](docs/screenshots/settings.png)
+![Coastal wave chart with direction, period and estimated wave power](docs/screenshots/waves.png)
 
-All images are cropped from the running plugin, not mockups. Private location
-names, surrounding desktop content and image metadata have been omitted.
-Forecast values are examples from the capture, not a current forecast.
+![Customizable forecast section settings](docs/screenshots/sections.png)
+
+The images show actual plugin components, not mockups. The marine chart and
+section settings were rendered with illustrative data in an isolated
+Quickshell window; other images are cropped from the running plugin. The
+preview combines the temperature and marine views. No private location names,
+surrounding desktop content or image metadata are included. Values are
+illustrative, not a current forecast.
 
 ## How to interpret the data
 
@@ -110,6 +121,17 @@ the previous hour is absent. Missing values are shown as a dash or chart gap,
 not zero; forecasts beyond a week are increasingly uncertain. Current
 conditions are model data, not live station observations.
 
+Marine data uses the [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api):
+ECMWF WAM for 14-day significant wave heights, period and incoming direction;
+Best Match for swell and sea temperature, which may be available over a shorter
+horizon. The chart shows daily maximum wave and swell heights, with period and
+direction and estimated deep-water wave power (kW/m) at the wave-height maximum.
+Missing values are gaps. Wave direction
+indicates where waves come **from**. The marine section is omitted if the
+selected model cell is more than 20 km away or no wave forecast exists.
+Disabling Waves also stops marine requests. This is modelled offshore data,
+not a beach-specific surf forecast or a navigational aid.
+
 ## Weather sources, privacy and service limits
 
 Forecasts use [Open-Meteo](https://open-meteo.com/) with the
@@ -119,7 +141,7 @@ Forecasts use [Open-Meteo](https://open-meteo.com/) with the
 depends on the location. Weather data attribution: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The source is also credited in the plugin.
 
-Forecast calls send the selected coordinates to Open-Meteo. Location search
+Weather and optional marine forecast calls send the selected coordinates to Open-Meteo. Location search
 sends the entered query to Open-Meteo's geocoding endpoint. There is no IP
 geolocation, analytics, advertising or account tracking in omWeather.
 The provider receives normal network request information, including IP address.
@@ -132,6 +154,8 @@ The default refresh is every 15 minutes while the shell runs; choose 30/60
 minutes or disable automatic refresh under settings. A fresh same-location
 cache is reused for 15 minutes. On a failed request the last compatible cache
 for that place is marked stale; another place's forecast is never substituted.
+Marine data has an independent 15-minute cache; unavailable or failed marine
+requests do not prevent the terrestrial forecast from being displayed.
 See the [privacy and data handling details](docs/privacy.md).
 
 ## Development and support
