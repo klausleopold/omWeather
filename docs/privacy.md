@@ -35,13 +35,13 @@ State root follows `XDG_STATE_HOME`, defaulting to `~/.local/state`.
 | `omweather/cache.json` | One last compatible normalized forecast, location name and coordinates, update timestamp |
 | `omweather/preferences.json` | Up to 30 saved locations and display/refresh preferences |
 | `omweather/cache.lock`, `omweather/preferences.lock` | Local serialization locks |
-| `omweather/backups/` | Local developer installer backups of shell configuration and the legacy plugin |
+| `omweather/backups/` | Local developer installer read-only configuration backups (and historical legacy backups) |
 | `omarchy/settings/weather.json` | Current shared weather location used by Omarchy |
 
 Location changes invoke Omarchy's stock weather-location command with an
 argument vector only. The normal widget does not modify unrelated configuration.
-The optional developer installer changes only the relevant plugin ID/placement
-and archives the legacy installation.
+The optional developer installer uses native Omarchy commands for placement and
+never rewrites shell.json. Legacy-ID migration is manual since v1.0.1.
 
 Uninstall leaves these files intact. After stopping/removing the plugin, you
 may delete its own `omweather/` state directory if you want to forget data

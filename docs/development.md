@@ -41,17 +41,34 @@ QML, so save drafts first. Do not edit packaged Omarchy or installed copies.
 
 ### Upgrade from the former development ID
 
-For a legacy `klaus.omweather` installation, the local helper migrates exact
-ID references in shell.json, preserving the bar entry, its settings and other
-entries, and archives the former plugin directory. Both IDs already configured
-is an explicit conflict; the helper refuses to guess. Weather state files use
-the same paths before and after migration. Fresh installs leave stock weather
-alone.
+Since v1.0.1 the developer helper refuses to install or update when a
+legacy directory or configuration reference is present. It never rewrites
+shell.json, including on failure. There is no shared atomic configuration
+transaction for renaming an arbitrary plugin ID in the installed shell API.
 
-To recover: inspect the timestamped backup, archive/disable the new plugin
-if necessary, restore the archived former directory, reverse the relevant ID
-change in shell.json using the backup as a reference, then restart the shell.
-Do not restore the entire old configuration over later changes.
+For an old development installation only:
+
+1. Note the legacy widget's position, enabled state and any widget-specific
+   settings in Omarchy's bar settings. Back up the old plugin directory
+   outside the plugin discovery path if you have local changes.
+2. Remove the former ID using `omarchy plugin remove klaus.omweather`.
+   Review and confirm the native removal prompt. Resolve any remaining
+   legacy configuration entries separately; do not replace shell.json
+   while the shell is running.
+3. Install the new ID with `omarchy plugin add https://github.com/klausleopold/omWeather.git`
+   (or use the local developer helper for a local Git checkout).
+   If the former widget was enabled, select the same position in Omarchy
+   bar settings or use `omarchy plugin enable klausleopold.omweather --section centerEnd --index N`
+   with the recorded section/index. If it was disabled, leave it disabled.
+   For a disabled local checkout, use native add without --enable rather
+   than the developer helper, which places fresh installations on the bar.
+4. Reapply widget-specific bar settings through Omarchy controls if needed.
+   Saved weather locations, preferences and cache use the same paths and
+   must not be deleted.
+
+A failed developer deployment leaves its backup for inspection; it does not
+automatically restore an earlier shell configuration or remove directories.
+Use native plugin commands to recover and preserve subsequent user changes.
 
 ## Desktop smoke checks
 

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "klausleopold.omweather",
   "name": "omWeather",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "klausleopold",
   "description": "Current weather and expandable 14-day, two-hour forecasts using GeoSphere AROME and ECMWF via Open-Meteo.",
   "kinds": [
