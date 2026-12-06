@@ -31,7 +31,7 @@ to Open-Meteo, writes cache/preferences under the user state directory, and
 calls the stock weather-location command when the user explicitly selects a
 location. Review those capabilities before enablement.
 
-## Local lifecycle verification (Omarchy 4.6.0-1)
+## Historical v1.0.0 local lifecycle verification (Omarchy 4.6.0-1)
 
 The actual Omarchy CLI installed the new ID from the local Git repository,
 leaving the running legacy widget enabled and the new copy disabled. A
@@ -54,3 +54,14 @@ No matching plugin-specific QML errors appeared in the checked journal window.
 display tests and Omarchy manifest validation passed. These tests exercise
 the real installed Git CLI and local migration; public GitHub installation,
 Marketplace validation and maintainer review remain unperformed.
+
+
+## v1.0.1 review correction
+
+The [Marketplace review](https://github.com/omacom/omarchy-plugin-marketplace/issues/17102)
+identified a race between comparison and replacement of shell.json during
+legacy migration and rollback. The developer installer no longer performs
+either write. It refuses old IDs before deployment, rechecks before native
+placement, and leaves recovery to Omarchy commands. See
+[development and manual migration](development.md). Existing permanent-ID
+installations and runtime weather data are unaffected.

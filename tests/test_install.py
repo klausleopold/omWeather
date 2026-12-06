@@ -1,66 +1,129 @@
-import copy
 import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import install
 
 
-class MigrationTests(unittest.TestCase):
-    def test_preserves_slot_entry_settings_and_unrelated_config(self):
-        original = {
-            "bar": {"position": "bottom", "layout": {
-                "left": [{"id": "omarchy.workspaces", "size": 5}],
-                "centerEnd": [{"id": "other.plugin"}, {"id": install.LEGACY_ID, "custom": {"mode": 2}}, {"id": "next.plugin"}],
-            }},
-            "plugins": [{"id": "other.service", "settings": {"enabled": True}}],
-            "disabledPlugins": ["omarchy.weather"],
-            "dock": {"pinned": ["example.desktop"]},
-        }
-        before = copy.deepcopy(original)
-        result = install.migrate_config(original)
-        expected = copy.deepcopy(before)
-        expected["bar"]["layout"]["centerEnd"][1]["id"] = install.PLUGIN_ID
-        self.assertEqual(result, expected)
-        self.assertEqual(original, before)
-        self.assertEqual(install.migrate_config(result), result)
+class InstallerTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.plugins = self.home / ".config/omarchy/plugins"
+        self.plugins.mkdir(parents=True)
+        self.config = self.plugins.parent / "shell.json"
+        self.legacy = self.plugins / install.LEGACY_ID
+        self.target = self.plugins / install.PLUGIN_ID
+        self.original = {"bar": {"layout": {"centerEnd": [
+            {"id": "other.plugin", "custom": {"mode": 2}},
+            {"id": install.PLUGIN_ID, "custom": {"mode": 3}},
+            {"id": "next.plugin"}]}}, "dock": {"pinned": ["example.desktop"]}}
+        self.config.write_text(json.dumps(self.original))
+        self.commands = []
+        self.start_patch(patch.object(install.Path, "home", return_value=self.home))
+        self.start_patch(patch.dict(install.os.environ, {"XDG_STATE_HOME": str(self.home / "state")}))
+        self.start_patch(patch.object(install, "run", side_effect=self.fake_run))
+        self.registry = self.start_patch(patch.object(install, "wait_for_registry"))
 
-    def test_disabled_legacy_is_not_enabled(self):
-        original = {"disabledPlugins": [install.LEGACY_ID, "omarchy.weather"], "bar": {"layout": {"right": []}}}
-        result = install.migrate_config(original)
-        self.assertEqual(result["disabledPlugins"], [install.PLUGIN_ID, "omarchy.weather"])
-        self.assertFalse(install.has_bar_entry(result, install.PLUGIN_ID))
+    def start_patch(self, patcher):
+        self.addCleanup(patcher.stop)
+        return patcher.start()
 
-    def test_collision_fails_without_changes(self):
-        original = {"bar": {"layout": {"left": [{"id": install.LEGACY_ID}], "right": [{"id": install.PLUGIN_ID}]}}}
-        before = copy.deepcopy(original)
-        with self.assertRaises(ValueError):
-            install.migrate_config(original)
-        self.assertEqual(original, before)
+    def fake_run(self, *args):
+        self.commands.append(args)
+        if args[-2:] == ("rev-parse", "HEAD"):
+            return "verified-revision"
+        if args[-3:] == ("remote", "get-url", "origin"):
+            return install.SOURCE.as_uri()
+        return ""
 
-    def test_fresh_config_is_unchanged(self):
-        original = {"bar": {"layout": {"centerEnd": [{"id": "omarchy.weather"}]}}, "plugins": []}
-        self.assertEqual(install.migrate_config(original), original)
+    def assert_no_mutating_command(self):
+        self.assertTrue(all(cmd[0] == "git" for cmd in self.commands))
 
-    def test_atomic_write_preserves_mode_and_refuses_concurrent_edit(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "shell.json"
-            path.write_bytes(b"old")
-            path.chmod(0o640)
-            install.atomic_config(path, b"old", b"new")
-            self.assertEqual(path.read_bytes(), b"new")
-            self.assertEqual(path.stat().st_mode & 0o777, 0o640)
-            with self.assertRaises(RuntimeError):
-                install.atomic_config(path, b"old", b"overwrite")
-            self.assertEqual(path.read_bytes(), b"new")
+    def test_refuses_legacy_reference_before_any_mutation(self):
+        configs = [
+            {"bar": {"layout": {"left": [{"id": install.LEGACY_ID}]}}},
+            {"bar": {"layout": {"left": [install.LEGACY_ID]}}},
+            {"plugins": [{"id": install.LEGACY_ID}]},
+            {"disabledPlugins": [install.LEGACY_ID]},
+            {"cloneSourceRestores": [install.LEGACY_ID]},
+            {"bar": {"layout": {"left": [{"id": install.LEGACY_ID},
+                                         {"id": install.PLUGIN_ID}]}}},
+        ]
+        for config in configs:
+            with self.subTest(config=config):
+                before = json.dumps(config).encode()
+                self.config.write_bytes(before)
+                with self.assertRaisesRegex(RuntimeError, "Legacy"):
+                    install.deploy()
+                self.assertEqual(self.config.read_bytes(), before)
+                self.assert_no_mutating_command()
 
-    def test_plugin_and_restore_references_preserve_settings(self):
-        original = {"plugins": [{"id": install.LEGACY_ID, "settings": {"a": True}}],
-                    "cloneSourceRestores": ["other.plugin", install.LEGACY_ID]}
-        result = install.migrate_config(original)
-        self.assertEqual(result["plugins"], [{"id": install.PLUGIN_ID, "settings": {"a": True}}])
-        self.assertEqual(result["cloneSourceRestores"], ["other.plugin", install.PLUGIN_ID])
+    def test_refuses_legacy_directory_even_without_config_reference(self):
+        self.legacy.mkdir()
+        before = self.config.read_bytes()
+        with self.assertRaisesRegex(RuntimeError, "Legacy"):
+            install.deploy()
+        self.assertEqual(self.config.read_bytes(), before)
+        self.assertTrue(self.legacy.is_dir())
+        self.assert_no_mutating_command()
+
+    def test_refuses_broken_legacy_symlink(self):
+        self.legacy.symlink_to(self.home / "absent")
+        with self.assertRaisesRegex(RuntimeError, "Legacy"):
+            install.deploy()
+        self.assertTrue(self.legacy.is_symlink())
+        self.assert_no_mutating_command()
+
+    def test_update_preserves_slot_and_concurrent_settings_even_on_failure(self):
+        (self.target / ".git").mkdir(parents=True)
+        concurrent = json.loads(self.config.read_text())
+        concurrent["dock"]["pinned"].append("concurrent.desktop")
+        changed = json.dumps(concurrent).encode()
+
+        def registry(*args):
+            if len(args) == 2:
+                self.config.write_bytes(changed)
+                raise RuntimeError("simulated registry failure")
+
+        self.registry.side_effect = registry
+        with self.assertRaisesRegex(RuntimeError, "simulated registry"):
+            install.deploy()
+        self.assertEqual(self.config.read_bytes(), changed)
+        self.assertIn(("omarchy", "plugin", "update", install.PLUGIN_ID, "--yes"), self.commands)
+        self.assertNotIn(("omarchy", "bar", "put", install.PLUGIN_ID), self.commands)
+
+    def test_update_preserves_disabled_state(self):
+        self.config.write_text(json.dumps({"bar": {"layout": {"left": []}}}))
+        (self.target / ".git").mkdir(parents=True)
+        before = self.config.read_bytes()
+        install.deploy()
+        self.assertEqual(self.config.read_bytes(), before)
+        self.registry.assert_called_with(install.PLUGIN_ID, False)
+        self.assertNotIn(("omarchy", "bar", "put", install.PLUGIN_ID), self.commands)
+
+    def test_fresh_install_delegates_placement_to_shell(self):
+        self.config.write_text(json.dumps({"bar": {"layout": {"left": [
+            {"id": "omarchy.weather"}, {"id": "other.plugin", "size": 5}]}}}))
+        before = self.config.read_bytes()
+        install.deploy()
+        self.assertEqual(self.config.read_bytes(), before)
+        self.assertIn(("omarchy", "plugin", "add", install.SOURCE.as_uri(), "--yes"), self.commands)
+        self.assertIn(("omarchy", "bar", "put", install.PLUGIN_ID), self.commands)
+        self.registry.assert_called_with(install.PLUGIN_ID, True)
+
+    def test_legacy_appearing_during_install_stops_before_placement(self):
+        self.config.write_text("{}")
+        changed = json.dumps({"bar": {"layout": {"left": [{"id": install.LEGACY_ID}]}}}).encode()
+        self.registry.side_effect = lambda *_: self.config.write_bytes(changed)
+        with self.assertRaisesRegex(RuntimeError, "Legacy"):
+            install.deploy()
+        self.assertEqual(self.config.read_bytes(), changed)
+        self.assertNotIn(("omarchy", "bar", "put", install.PLUGIN_ID), self.commands)
+        self.assertNotIn(("omarchy", "restart", "shell"), self.commands)
 
     def test_manifest_and_qml_use_same_id(self):
         root = Path(__file__).resolve().parents[1]

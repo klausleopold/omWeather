@@ -3,6 +3,14 @@
 All notable changes are documented here. Versioning after the first release
 will follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-06
+
+### Fixed
+- Removed automatic legacy-ID migration and rollback writes to shell.json.
+  The optional developer installer now refuses legacy configurations and uses
+  only native Omarchy commands for placement; manual migration is documented.
+  This prevents the reported lost concurrent shell-settings update.
+
 ## [1.0.0] - 2026-12-06
 
 First stable release of omWeather for Omarchy.
