@@ -120,7 +120,8 @@ Marine data uses the [Open-Meteo Marine API](https://open-meteo.com/en/docs/mari
 ECMWF WAM for 14-day significant wave heights, period and incoming direction;
 Best Match for swell and sea temperature, which may be available over a shorter
 horizon. The chart shows daily maximum wave and swell heights, with period and
-direction at the wave-height maximum. Missing values are gaps. Wave direction
+direction and estimated deep-water wave power (kW/m) at the wave-height maximum.
+Missing values are gaps. Wave direction
 indicates where waves come **from**. The marine section is omitted if the
 selected model cell is more than 20 km away or no wave forecast exists.
 Disabling Waves also stops marine requests. This is modelled offshore data,

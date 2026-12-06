@@ -57,3 +57,15 @@ for (const key of Object.keys(en)) {
     assert.deepEqual((en[key].match(/%[1-9]\d*/g) || []).sort(),
                      (de[key].match(/%[1-9]\d*/g) || []).sort(), key);
 }
+
+assert.ok(Math.abs(context.wavePower(2, 8) - 15.68) < 1e-9);
+assert.equal(context.wavePower(0, 8), 0);
+assert.equal(context.wavePower(2, null), null);
+assert.equal(context.wavePower(-1, 8), null);
+assert.equal(context.wavePower(1, Infinity), null);
+const marine = [{height: 2, swell: 0.5, period: 8}];
+const metric = context.marineDays(marine, "m")[0];
+const imperial = context.marineDays(marine, "ft")[0];
+assert.equal(metric.power, imperial.power);
+assert.ok(imperial.height > metric.height);
+assert.equal(marine[0].height, 2);

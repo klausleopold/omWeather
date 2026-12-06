@@ -44,3 +44,21 @@ function weatherDescriptionKey(code, night) {
     if (night && (category === "clear" || category === "partly")) return category + "_night"
     return category
 }
+
+// Approximate deep-water wave power in kW/m, using metre-based height.
+function wavePower(height, period) {
+    if (typeof height !== "number" || !isFinite(height) || height < 0 ||
+        typeof period !== "number" || !isFinite(period) || period < 0) return null
+    var power = 0.49 * height * height * period
+    return isFinite(power) ? power : null
+}
+function marineDays(source, unit) {
+    var factor = unit === "ft" ? 3.280839895 : 1
+    return source.map(function(day) {
+        return Object.assign({}, day, {
+            height: typeof day.height === "number" ? day.height * factor : null,
+            swell: typeof day.swell === "number" ? day.swell * factor : null,
+            power: wavePower(day.height, day.period)
+        })
+    })
+}

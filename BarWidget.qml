@@ -455,10 +455,7 @@ Ui.BarWidget {
                             language: root.display.language
                             unit: root.waveUnit
                             formatLocale: strings.formatLocale
-                            days: root.showMarine ? root.report.marine.days.map(function(day) {
-                                var factor = root.waveUnit === "ft" ? 3.280839895 : 1
-                                return Object.assign({}, day, {height: typeof day.height === "number" ? day.height * factor : null, swell: typeof day.swell === "number" ? day.swell * factor : null})
-                            }) : []
+                            days: root.showMarine ? Display.marineDays(root.report.marine.days, root.waveUnit) : []
                             onHeaderFocused: header => root.revealHeader(header)
                         }
                     }

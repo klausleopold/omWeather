@@ -21,5 +21,9 @@ TemperatureChart {
     zeroBaseline: true
     periodLabel: "T (s)"
     directionLabel: strings.t("wave_dir_short")
+    powerLabel: strings.t("wave_power")
+    directionDescription: strings.t("wave_direction_help")
+    periodDescription: strings.t("wave_period_help")
+    powerDescription: strings.t("wave_power_help")
     caption: strings.t("wave_caption")
 }

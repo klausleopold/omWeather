@@ -13,6 +13,11 @@ Column {
     property bool marineDetails: false
     property string periodLabel: ""
     property string directionLabel: ""
+    property string powerLabel: ""
+    property string directionDescription: ""
+    property string periodDescription: ""
+    property string powerDescription: ""
+    readonly property real plotLeft: Commons.Style.space(marineDetails ? 88 : 42)
     property string upperField: "max"
     property string lowerField: "min"
     property string valueSuffix: "°C"
@@ -30,7 +35,7 @@ Column {
     property color sunYellow: "#f6ca4d"
     property color sunGrey: "#707070"
     function dayX(index, availableWidth) {
-        return Commons.Style.space(42) + index * (availableWidth - Commons.Style.space(66)) / Math.max(1, days.length - 1)
+        return plotLeft + index * (availableWidth - plotLeft - Commons.Style.space(24)) / Math.max(1, days.length - 1)
     }
     function sunColor(fraction) {
         if (typeof fraction !== "number" || !isFinite(fraction)) return "transparent"
@@ -67,7 +72,7 @@ Column {
         if (!bounds) return null
         var best = null
         var distance = Math.pow(Commons.Style.space(14), 2)
-        var left = Commons.Style.space(42), right = chart.width - Commons.Style.space(24)
+        var left = root.plotLeft, right = chart.width - Commons.Style.space(24)
         var top = Commons.Style.space(22), bottom = chart.height - Commons.Style.space(42)
         for (var i = 0; i < days.length; i++) {
             var x = left + i * (right - left) / Math.max(1, days.length - 1)
@@ -161,7 +166,7 @@ Column {
             var bounds = root.chartBounds()
             if (!bounds) return
             var low = bounds.low, high = bounds.high
-            var left = Commons.Style.space(42)
+            var left = root.plotLeft
             var right = width - Commons.Style.space(24)
             var top = Commons.Style.space(22)
             var bottom = height - Commons.Style.space(42)
@@ -235,20 +240,37 @@ Column {
     }
     Item {
         width: parent.width
-        height: Commons.Style.space(42)
+        height: Commons.Style.space(66)
         visible: root.marineDetails
-        Label { text: root.periodLabel; width: Commons.Style.space(42); font.pixelSize: Commons.Style.font.caption }
-        Label { y: Commons.Style.space(20); text: root.directionLabel; width: Commons.Style.space(42); font.pixelSize: Commons.Style.font.caption }
+        Column {
+            spacing: Commons.Style.space(4)
+            Repeater {
+                model: [
+                    {label: root.directionLabel, description: root.directionDescription},
+                    {label: root.periodLabel, description: root.periodDescription},
+                    {label: root.powerLabel, description: root.powerDescription}
+                ]
+                WeatherSymbol {
+                    required property var modelData
+                    width: root.plotLeft - Commons.Style.space(20)
+                    height: Commons.Style.space(18)
+                    font.pixelSize: Commons.Style.font.caption
+                    text: modelData.label
+                    description: modelData.description
+                }
+            }
+        }
         Repeater {
             model: root.days
             Column {
                 required property var modelData
                 required property int index
-                width: Commons.Style.space(30)
+                width: (parent.width - root.plotLeft - Commons.Style.space(24)) / Math.max(1, root.days.length - 1)
                 x: root.dayX(index, parent.width) - width / 2
                 spacing: Commons.Style.space(4)
-                Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Commons.Style.font.caption; text: typeof modelData.period === "number" ? Number(modelData.period).toLocaleString(Qt.locale(root.formatLocale), "f", 0) : "—" }
-                Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: typeof modelData.direction === "number" ? ["↑","↗","→","↘","↓","↙","←","↖"][Math.round(modelData.direction / 45) % 8] : "—" }
+                Label { width: parent.width; height: Commons.Style.space(18); horizontalAlignment: Text.AlignHCenter; font.pixelSize: Commons.Style.font.caption; text: typeof modelData.direction === "number" ? ["↑","↗","→","↘","↓","↙","←","↖"][Math.round(modelData.direction / 45) % 8] : "—" }
+                Label { width: parent.width; height: Commons.Style.space(18); horizontalAlignment: Text.AlignHCenter; font.pixelSize: Commons.Style.font.caption; text: typeof modelData.period === "number" ? Number(modelData.period).toLocaleString(Qt.locale(root.formatLocale), "f", 0) : "—" }
+                Label { width: parent.width; height: Commons.Style.space(18); horizontalAlignment: Text.AlignHCenter; font.pixelSize: Commons.Style.font.caption; text: typeof modelData.power === "number" && isFinite(modelData.power) ? Number(modelData.power).toLocaleString(Qt.locale(root.formatLocale), "f", modelData.power >= 10 ? 0 : 1) : "—" }
             }
         }
     }
