@@ -65,9 +65,8 @@ and before publication, including pixels of every screenshot.
 
 Weather data credit is separate from software licensing; Open-Meteo's free
 API terms restrict noncommercial use even if the selected code license allows
-commercial reuse. The software license and rights confirmation remain an
-author decision. No license file or license badge will be added before that
-decision. Public GitHub visibility and Marketplace submission each require
+commercial reuse. The author selected the [MIT License](../LICENSE) on 2026-12-06.
+Confirmation of applicable rights and preview assets remains a publication gate. Public GitHub visibility and Marketplace submission each require
 explicit owner approval.
 
 Remaining unverified: long-running memory/network behaviour, exhaustive

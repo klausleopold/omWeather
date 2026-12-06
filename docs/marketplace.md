@@ -21,8 +21,8 @@ and [security policy](https://github.com/omacom/omarchy-plugin-marketplace/blob/
 - Marketplace approval requires a fresh exact-commit security baseline and
   explicit maintainer approval. Automated validation is not a security audit
   and the current installer follows mutable upstream Git HEAD.
-- No public repository exists yet; license selection, privacy-safe preview,
-  and final documentation belong to phase 5. GitHub publication and listing
+- No public repository exists yet. The MIT license, privacy-safe preview,
+  and release documentation are prepared locally; owner review remains required. GitHub publication and listing
   submission are separately owner-authorized steps. Do not tick submission
   checkboxes or submit before those conditions and approvals are met.
 

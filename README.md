@@ -159,5 +159,6 @@ omWeather and retain their respective licenses.
 
 ## License
 
-Software license selection is pending the author's decision before public release.
+omWeather is licensed under the [MIT License](LICENSE).
+Copyright (c) 2026 Klaus Leopold.
 Weather data and third-party technologies retain their own terms.

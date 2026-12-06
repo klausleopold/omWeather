@@ -27,3 +27,4 @@ Initial public release preparation; no version has been tagged or published yet.
 ### Documentation
 - English README, installation/removal and privacy details, screenshots,
   development guide, Marketplace preparation and responsible reporting policy.
+- MIT software license with author copyright notice.

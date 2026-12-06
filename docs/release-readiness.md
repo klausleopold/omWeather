@@ -17,9 +17,11 @@ require explicit owner approval.
   policies, changelog, CI and issue/PR templates; local review and additional
   performance/concurrency/keyboard evidence in [quality-review.md](quality-review.md).
 
+- MIT software license selected by Klaus Leopold and recorded in [LICENSE](../LICENSE).
+
 ## Still required
 
-- Author selects the software license and confirms applicable rights.
+- Author confirms applicable rights to the software and preview assets.
 - Author reviews project, screenshots and remaining limitations before phase 6.
 - Refresh privacy/history review and ID uniqueness check before publication.
 - Exhaustive long-running and multi-monitor/theme/scale testing remain

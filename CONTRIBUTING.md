@@ -24,6 +24,6 @@ Security issues belong in private reports, not public issues.
 
 Do not edit files installed by Omarchy or the plugin manager. Keep missing
 weather measurements distinct from genuine zero values, and preserve source
-credits and API service limits. The eventual selected software license will
-govern accepted contributions; confirm you have the right to contribute code
+credits and API service limits. The [MIT License](LICENSE)
+governs accepted contributions; confirm you have the right to contribute code
 or assets and identify third-party materials.
