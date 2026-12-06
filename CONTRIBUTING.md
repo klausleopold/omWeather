@@ -1,7 +1,6 @@
 # Contributing
 
-Thank you for your interest in omWeather. Contributions are welcome once the
-repository is public. For substantial changes, first discuss the problem or
+Thank you for your interest in omWeather. Contributions are welcome. For substantial changes, first discuss the problem or
 proposal in an issue. Keep changes focused and preserve native Omarchy styling,
 keyboard navigation, localization, weather semantics and user privacy.
 

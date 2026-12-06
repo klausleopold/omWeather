@@ -3,8 +3,7 @@
 ## Reporting a security concern
 
 Do not open a public issue containing a suspected security vulnerability or
-private information. After the public repository is created and GitHub private
-vulnerability reporting is enabled, use its **Security → Report a vulnerability**
+private information. If GitHub private vulnerability reporting is enabled, use its **Security → Report a vulnerability**
 form. If that is unavailable, contact the maintainer privately via a known
 contact route; do not post exploit details or personal data publicly.
 

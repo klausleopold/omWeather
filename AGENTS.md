@@ -11,4 +11,5 @@ PlainText rendering; never pass arbitrary remote or location text. Use model `ge
 the visible AROME/ECMWF attribution. Missing values are not zero or clear skies.
 
 Use kl-ai-coding-workflow and kl-git-workflow for every change.
-Local preparation only: no remote publication, release tag or marketplace submission before explicit owner approval.
+Publish only to the authorized repository https://github.com/klausleopold/omWeather.
+Release tags and Marketplace submission require separate explicit owner approval.

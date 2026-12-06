@@ -32,14 +32,12 @@ No additional Python packages, account, API key or root privileges are needed.
 
 ## Installation
 
-This project is being prepared for its first public release. The public GitHub
-repository is not available yet.
-
-Once published, install from the repository URL using Omarchy's official
-plugin manager:
+omWeather is available as source code on GitHub. The first tagged release is
+being prepared. Install the current source using Omarchy's official plugin
+manager:
 
 ```sh
-omarchy plugin add <public-repository-git-url> --enable
+omarchy plugin add https://github.com/klausleopold/omWeather.git --enable
 ```
 
 Move the widget using the bar settings or the standard Omarchy commands.
@@ -145,8 +143,8 @@ See the [privacy and data handling details](docs/privacy.md).
 - [Marketplace preparation](docs/marketplace.md)
 - [Local quality review and limitations](docs/quality-review.md)
 
-For support after publication, use the repository's issue tracker for general
-bugs and feature ideas; report security problems privately.
+Use the [issue tracker](https://github.com/klausleopold/omWeather/issues) for
+general bugs and feature ideas; report security problems privately.
 
 ## Author & credits
 

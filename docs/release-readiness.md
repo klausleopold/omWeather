@@ -1,7 +1,8 @@
 # First public release: readiness gates
 
-Public GitHub publication, release tags and Marketplace submission each
-require explicit owner approval.
+Public source publication to https://github.com/klausleopold/omWeather was
+authorized on 2026-12-06. Release tags and Marketplace submission each
+require separate explicit owner approval.
 
 ## Completed locally
 
@@ -21,9 +22,11 @@ require explicit owner approval.
 
 ## Still required
 
-- Author confirms applicable rights to the software and preview assets.
-- Author reviews project, screenshots and remaining limitations before phase 6.
-- Refresh privacy/history review and ID uniqueness check before publication.
+- Before Marketplace submission, confirm applicable rights to the software
+  and preview assets and review the submission checklist with the author.
+- Privacy/history review and image inspection were refreshed before the initial
+  public push; the Marketplace ID was absent from the live registry. Recheck
+  ID uniqueness and the intended commit before submission.
 - Exhaustive long-running and multi-monitor/theme/scale testing remain
   unverified; see local quality evidence and scope.
 - Hosted CI, branch protection, release and Marketplace checks cannot be

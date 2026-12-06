@@ -21,10 +21,10 @@ and [security policy](https://github.com/omacom/omarchy-plugin-marketplace/blob/
 - Marketplace approval requires a fresh exact-commit security baseline and
   explicit maintainer approval. Automated validation is not a security audit
   and the current installer follows mutable upstream Git HEAD.
-- No public repository exists yet. The MIT license, privacy-safe preview,
-  and release documentation are prepared locally; owner review remains required. GitHub publication and listing
-  submission are separately owner-authorized steps. Do not tick submission
-  checkboxes or submit before those conditions and approvals are met.
+- Public repository: https://github.com/klausleopold/omWeather. The root MIT
+  license, privacy-safe preview and release documentation are prepared.
+  Marketplace submission requires separate owner approval and confirmation
+  of the submission checklist, including rights to the plugin and preview.
 
 The plugin needs no sudo or system service. Python uses bounded HTTPS requests
 to Open-Meteo, writes cache/preferences under the user state directory, and
