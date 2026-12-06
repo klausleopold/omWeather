@@ -1,6 +1,7 @@
 import copy
 import json
 from pathlib import Path
+import tempfile
 import unittest
 
 import install
@@ -41,6 +42,25 @@ class MigrationTests(unittest.TestCase):
     def test_fresh_config_is_unchanged(self):
         original = {"bar": {"layout": {"centerEnd": [{"id": "omarchy.weather"}]}}, "plugins": []}
         self.assertEqual(install.migrate_config(original), original)
+
+    def test_atomic_write_preserves_mode_and_refuses_concurrent_edit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "shell.json"
+            path.write_bytes(b"old")
+            path.chmod(0o640)
+            install.atomic_config(path, b"old", b"new")
+            self.assertEqual(path.read_bytes(), b"new")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o640)
+            with self.assertRaises(RuntimeError):
+                install.atomic_config(path, b"old", b"overwrite")
+            self.assertEqual(path.read_bytes(), b"new")
+
+    def test_plugin_and_restore_references_preserve_settings(self):
+        original = {"plugins": [{"id": install.LEGACY_ID, "settings": {"a": True}}],
+                    "cloneSourceRestores": ["other.plugin", install.LEGACY_ID]}
+        result = install.migrate_config(original)
+        self.assertEqual(result["plugins"], [{"id": install.PLUGIN_ID, "settings": {"a": True}}])
+        self.assertEqual(result["cloneSourceRestores"], ["other.plugin", install.PLUGIN_ID])
 
     def test_manifest_and_qml_use_same_id(self):
         root = Path(__file__).resolve().parents[1]
