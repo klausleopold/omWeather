@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Bounded read-only weather requests; location shared with Omarchy's weather UI."""
+import datetime as dt
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+from zoneinfo import ZoneInfo
+
+STATE = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
+CACHE = STATE / "omweather/cache.json"
+PREFS = STATE / "omweather/preferences.json"
+LOCATION = STATE / "omarchy/settings/weather.json"
+
+
+def read(path, fallback):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return fallback
+
+
+def save(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(value, ensure_ascii=False))
+    temp.replace(path)
+
+
+def request(host, path, params):
+    url = "https://" + host + path + "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"User-Agent": "omWeather/1.0 (personal desktop weather)"})
+    with urllib.request.urlopen(req, timeout=15) as response:
+        raw = response.read(1_000_001)
+    if len(raw) > 1_000_000:
+        raise ValueError("response too large")
+    return json.loads(raw)
+
+
+def number(value):
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
+
+
+def probability(value):
+    value = number(value)
+    return value if value is not None and 0 <= value <= 100 else None
+
+
+def probability_at(series, index):
+    return probability(series[index]) if isinstance(series, list) and index < len(series) else None
+
+
+def normalize(data, location):
+    daily, hourly = data["daily"], data["hourly"]
+    if len(daily["time"]) != 14 or not 300 <= len(hourly["time"]) <= 350:
+        raise ValueError("incomplete forecast")
+    days = []
+    for i, date in enumerate(daily["time"]):
+        dt.date.fromisoformat(date)
+        day = {"date": date}
+        for field, source in [("code", "weather_code"), ("min", "temperature_2m_min"), ("max", "temperature_2m_max"), ("rain", "precipitation_sum"), ("wind", "wind_speed_10m_max")]:
+            day[field] = number(daily[source][i])
+        gusts = daily.get("wind_gusts_10m_max", [])
+        gust = number(gusts[i]) if i < len(gusts) else None
+        day["gusts"] = gust if gust is not None and gust >= 0 else None
+        day["probability"] = probability_at(daily.get("precipitation_probability_max"), i)
+        sunshine_values = daily.get("sunshine_duration", [])
+        daylight_values = daily.get("daylight_duration", [])
+        sunshine = number(sunshine_values[i]) if i < len(sunshine_values) else None
+        daylight = number(daylight_values[i]) if i < len(daylight_values) else None
+        sunshine = sunshine if sunshine is not None and sunshine >= 0 else None
+        daylight = daylight if daylight is not None and daylight > 0 else None
+        day["sunshineHours"] = sunshine / 3600 if sunshine is not None else None
+        day["sunshineFraction"] = min(1, sunshine / daylight) if sunshine is not None and daylight is not None else None
+        rows = []
+        for j, time in enumerate(hourly["time"]):
+            if time[:10] != date or int(time[11:13]) % 2:
+                continue
+            # Accumulations are end-of-interval values. The 02:00 bin covers
+            # 00–02, summing 01:00 + 02:00; never borrow tomorrow's rain.
+            indexes = [j - 1, j] if j > 0 else []
+            amounts = [number(hourly["precipitation"][k]) for k in indexes]
+            rows.append({"time": time[11:16], "temp": number(hourly["temperature_2m"][j]),
+                         "code": number(hourly["weather_code"][j]), "wind": number(hourly["wind_speed_10m"][j]),
+                         "probability": probability_at(hourly.get("precipitation_probability"), j),
+                         "rain": round(sum(amounts), 2) if amounts and all(x is not None for x in amounts) else None})
+        day["hours"] = rows
+        days.append(day)
+    current = {key: number(data["current"].get(key)) for key in ["temperature_2m", "apparent_temperature", "relative_humidity_2m", "weather_code", "is_day", "wind_speed_10m"]}
+    current["time"] = str(data["current"]["time"])[:16]
+    return {"location": str(location["name"])[:120], "current": current, "days": days,
+            "updated": dt.datetime.now(ZoneInfo("Europe/Vienna")).isoformat(timespec="minutes"), "stale": False}
+
+
+def fetch(force=False):
+    location = read(LOCATION, {})
+    lat, lon = number(location.get("latitude")), number(location.get("longitude"))
+    if lat is None or lon is None or not -90 <= lat <= 90 or not -180 <= lon <= 180:
+        raise ValueError("location_required")
+    key = [lat, lon, str(location.get("name", ""))[:120]]
+    cached = read(CACHE, {})
+    now = dt.datetime.now().timestamp()
+    if not force and cached.get("schema") == 6 and cached.get("key") == key and now - cached.get("timestamp", 0) < 900:
+        return cached["report"]
+    try:
+        data = request("api.open-meteo.com", "/v1/forecast", {
+            "latitude": lat, "longitude": lon, "models": "geosphere_seamless",
+            "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m",
+            "hourly": "temperature_2m,weather_code,precipitation,wind_speed_10m,precipitation_probability",
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,precipitation_probability_max,sunshine_duration,daylight_duration",
+            "wind_speed_unit": "kmh", "forecast_days": 14, "timezone": "Europe/Vienna"})
+        report = normalize(data, location)
+        save(CACHE, {"schema": 6, "key": key, "timestamp": now, "report": report})
+        return report
+    except Exception:
+        if cached.get("key") == key and "report" in cached:
+            cached["report"]["stale"] = True
+            return cached["report"]
+        raise
+
+
+def clean_location(value):
+    if not isinstance(value, dict):
+        return None
+    lat, lon = number(value.get("latitude")), number(value.get("longitude"))
+    name = str(value.get("name", "")).strip().replace("\n", " ")[:100]
+    if not name or lat is None or lon is None or not -90 <= lat <= 90 or not -180 <= lon <= 180:
+        return None
+    return {"name": name, "latitude": lat, "longitude": lon, "value": f"{lat:.6f},{lon:.6f}"}
+
+
+def preferences():
+    raw = read(PREFS, {})
+    if not isinstance(raw, dict):
+        raw = {}
+    current = clean_location(read(LOCATION, {}))
+    locations = []
+    saved = raw.get("locations", [])
+    for item in ([current] if current else []) + (saved[:30] if isinstance(saved, list) else []):
+        location = clean_location(item)
+        if location and not any(x["value"] == location["value"] for x in locations):
+            locations.append(location)
+    # Keep saved ordering stable; the current place is appended only if new.
+    locations.sort(key=lambda x: next((i for i, old in enumerate(saved[:30]) if isinstance(old, dict) and old.get("value") == x["value"]), 30) if isinstance(saved, list) else 30)
+    return {"autoRefresh": raw.get("autoRefresh", True) is not False,
+            "locations": locations[:30], "selectedLocation": current["value"] if current else ""}
+
+
+def main(req):
+    action = req.get("action", "fetch")
+    if action == "search":
+        query = str(req.get("query", "")).strip()[:100]
+        if len(query) < 2:
+            return {"results": []}
+        data = request("geocoding-api.open-meteo.com", "/v1/search", {"name": query, "count": 5, "language": "de", "format": "json"})
+        return {"results": [{"name": str(x["name"])[:100], "region": str(x.get("admin1", x.get("country", "")))[:100],
+                             "latitude": x["latitude"], "longitude": x["longitude"]} for x in data.get("results", [])[:5]]}
+    if action == "location":
+        lat, lon = number(req.get("latitude")), number(req.get("longitude"))
+        if lat is None or lon is None or not -90 <= lat <= 90 or not -180 <= lon <= 180:
+            raise ValueError("location_required")
+        name = str(req.get("name", ""))[:100].replace("\n", " ")
+        location = clean_location({"name": name, "latitude": lat, "longitude": lon})
+        if not location:
+            raise ValueError("location_required")
+        prefs = preferences()
+        locations = [x for x in prefs["locations"] if x["value"] != location["value"]]
+        locations.append(location)
+        # argv, never shell; use the stock command to keep the location shared.
+        subprocess.run(["omarchy-weather-location", "--set", name, f"{lat},{lon}"], check=True, timeout=5, stdout=subprocess.DEVNULL)
+        prefs.update(locations=locations[-30:], selectedLocation=location["value"])
+        save(PREFS, prefs)
+        try:
+            return {"report": fetch(), "preferences": prefs}
+        except Exception:
+            return {"report": None, "preferences": prefs, "error": "network_error"}
+    if action == "preferences":
+        prefs = preferences()
+        prefs["autoRefresh"] = req.get("autoRefresh") is True
+        save(PREFS, prefs)
+        return {"preferences": prefs}
+    prefs = preferences()
+    try:
+        return {"report": fetch(req.get("force") is True), "preferences": prefs}
+    except Exception as exc:
+        return {"report": None, "preferences": prefs, "error": "location_required" if str(exc) == "location_required" else "network_error"}
+
+
+if __name__ == "__main__":
+    try:
+        line = sys.stdin.readline(4097)
+        if len(line) > 4096:
+            raise ValueError("request too large")
+        result = main(json.loads(line))
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False, allow_nan=False))
+    except Exception as exc:
+        print(json.dumps({"ok": False, "error": "location_required" if str(exc) == "location_required" else "network_error"}))

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "klaus.omweather",
+  "name": "omWeather",
+  "version": "1.0.0",
+  "author": "Klaus Leopold",
+  "description": "Current weather and expandable 14-day, two-hour forecasts using GeoSphere AROME and ECMWF via Open-Meteo.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {"barWidget": "BarWidget.qml"},
+  "barWidget": {"displayName": "omWeather", "category": "Info", "allowMultiple": false, "defaultSection": "centerEnd"}
+}

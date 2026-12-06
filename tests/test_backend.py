@@ -1,0 +1,141 @@
+import copy
+import datetime as dt
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("backend", Path(__file__).resolve().parents[1] / "backend.py")
+b = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(b)
+
+
+def fixture():
+    start = dt.datetime(2026, 11, 2)
+    days = [(start + dt.timedelta(days=i)).date().isoformat() for i in range(14)]
+    hours = [(start + dt.timedelta(hours=i)).isoformat(timespec="minutes") for i in range(336)]
+    return {"daily": {"time": days, "weather_code": [3]*14, "temperature_2m_min": [1]*14,
+                      "temperature_2m_max": [9]*14, "precipitation_sum": [24]*14, "wind_speed_10m_max": [20]*14},
+            "hourly": {"time": hours, "temperature_2m": [5]*336, "weather_code": [3]*336,
+                       "precipitation": [1]*336, "wind_speed_10m": [10]*336},
+            "current": {"time": "2026-11-02T06:00", "temperature_2m": 5}}
+
+
+class WeatherTests(unittest.TestCase):
+    def test_days_and_bins(self):
+        r = b.normalize(fixture(), {"name": "<img src=https://example.invalid/x>"})
+        self.assertEqual(len(r["days"]), 14)
+        self.assertEqual(len(r["days"][0]["hours"]), 12)
+        self.assertEqual(r["days"][0]["hours"][1]["time"], "02:00")
+        self.assertEqual(r["days"][0]["hours"][1]["rain"], 2)
+        self.assertIsNone(r["days"][0]["hours"][0]["rain"])
+        self.assertEqual(r["days"][1]["hours"][0]["rain"], 2)
+        self.assertEqual(r["days"][0]["rain"], 24)
+        self.assertIsNone(r["current"]["weather_code"])
+        self.assertTrue(r["location"].startswith("<img"))  # QML must render this literally.
+
+    def test_null_is_not_zero(self):
+        d = fixture()
+        d["hourly"]["precipitation"][1] = None
+        d["daily"]["temperature_2m_max"][0] = None
+        r = b.normalize(d, {"name": "Wien"})
+        self.assertIsNone(r["days"][0]["hours"][1]["rain"])
+        self.assertIsNone(r["days"][0]["max"])
+
+    def test_probabilities_are_not_summed(self):
+        d = fixture()
+        d["daily"]["precipitation_probability_max"] = [75] * 14
+        d["hourly"]["precipitation_probability"] = [30] * 336
+        d["hourly"]["precipitation_probability"][2] = 60
+        r = b.normalize(d, {"name": "Wien"})
+        self.assertEqual(r["days"][0]["probability"], 75)
+        self.assertEqual(r["days"][0]["hours"][1]["probability"], 60)
+        d["hourly"]["precipitation_probability"][2] = 101
+        self.assertIsNone(b.normalize(d, {"name": "Wien"})["days"][0]["hours"][1]["probability"])
+        self.assertIsNone(b.normalize(fixture(), {"name": "Wien"})["days"][0]["probability"])
+
+    def test_daily_gusts_preserve_zero_and_missing(self):
+        d = fixture()
+        d["daily"]["wind_gusts_10m_max"] = [42, 0, None, -1, float("nan")]
+        result = b.normalize(d, {"name": "Wien"})
+        self.assertEqual(result["days"][0]["gusts"], 42)
+        self.assertEqual(result["days"][0]["wind"], 20)
+        self.assertEqual(result["days"][1]["gusts"], 0)
+        for index in (2, 3, 4, 5):
+            self.assertIsNone(result["days"][index]["gusts"])
+        self.assertIsNone(b.normalize(fixture(), {"name": "Wien"})["days"][0]["gusts"])
+
+    def test_partial_response_rejected(self):
+        d = fixture()
+        d["daily"]["time"] = d["daily"]["time"][:3]
+        with self.assertRaises(ValueError):
+            b.normalize(d, {"name": "Wien"})
+
+    def test_sunshine_fraction_uses_daylight_not_24_hours(self):
+        d = fixture()
+        d["daily"]["sunshine_duration"] = [5 * 3600, 0, 10 * 3600, None, -1] + [3600] * 9
+        d["daily"]["daylight_duration"] = [10 * 3600] * 14
+        r = b.normalize(d, {"name": "Wien"})
+        self.assertEqual(r["days"][0]["sunshineHours"], 5)
+        self.assertEqual(r["days"][0]["sunshineFraction"], 0.5)
+        self.assertEqual(r["days"][1]["sunshineFraction"], 0)
+        self.assertEqual(r["days"][2]["sunshineFraction"], 1)
+        self.assertIsNone(r["days"][3]["sunshineFraction"])
+        self.assertIsNone(r["days"][4]["sunshineHours"])
+        d["daily"]["daylight_duration"][0] = 0
+        self.assertIsNone(b.normalize(d, {"name": "Wien"})["days"][0]["sunshineFraction"])
+        self.assertIsNone(b.normalize(fixture(), {"name": "Wien"})["days"][0]["sunshineHours"])
+
+    def test_failure_keeps_matching_cache_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, cache = Path(tmp)/"location.json", Path(tmp)/"cache.json"
+            b.save(loc, {"name": "Wien", "latitude": 48, "longitude": 16})
+            b.save(cache, {"key": [48,16,"Wien"], "timestamp": 0, "report": {"stale": False}})
+            with patch.object(b, "LOCATION", loc), patch.object(b, "CACHE", cache), patch.object(b, "request", side_effect=OSError):
+                self.assertTrue(b.fetch()["stale"])
+                b.save(loc, {"name": "Graz", "latitude": 47, "longitude": 15})
+                with self.assertRaises(OSError):
+                    b.fetch()
+
+    def test_plain_text_components(self):
+        root = Path(__file__).resolve().parents[1]
+        self.assertIn("textFormat: Text.PlainText", (root/"Label.qml").read_text())
+        self.assertNotIn("tooltipText: modelData", (root/"BarWidget.qml").read_text())
+
+    def test_saved_places_survive_switch_and_preferences(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, prefs = Path(tmp)/"location.json", Path(tmp)/"prefs.json"
+            b.save(loc, {"name": "Wien", "latitude": 48, "longitude": 16})
+            b.save(prefs, {"autoRefresh": False})
+            def switch(argv, **kwargs):
+                lat, lon = map(float, argv[-1].split(","))
+                b.save(loc, {"name": argv[2], "latitude": lat, "longitude": lon})
+            with patch.object(b, "LOCATION", loc), patch.object(b, "PREFS", prefs), patch.object(b.subprocess, "run", side_effect=switch), patch.object(b, "fetch", return_value={"location": "Graz"}):
+                response = b.main({"action": "location", "name": "Graz", "latitude": 47, "longitude": 15})
+                self.assertEqual([x["name"] for x in response["preferences"]["locations"]], ["Wien", "Graz"])
+                self.assertFalse(response["preferences"]["autoRefresh"])
+                b.main({"action": "location", "name": "Wien", "latitude": 48.0, "longitude": 16.0})
+                response = b.main({"action": "preferences", "autoRefresh": True})
+                self.assertEqual(len(response["preferences"]["locations"]), 2)
+                self.assertEqual(response["preferences"]["selectedLocation"], "48.000000,16.000000")
+                self.assertTrue(b.preferences()["autoRefresh"])
+
+    def test_offline_switch_preserves_places_but_not_wrong_weather(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, prefs = Path(tmp)/"location.json", Path(tmp)/"prefs.json"
+            b.save(loc, {"name": "Wien", "latitude": 48, "longitude": 16})
+            with patch.object(b, "LOCATION", loc), patch.object(b, "PREFS", prefs), patch.object(b.subprocess, "run"), patch.object(b, "fetch", side_effect=OSError):
+                response = b.main({"action": "location", "name": "<img src=x>", "latitude": 47, "longitude": 15})
+                self.assertIsNone(response["report"])
+                self.assertEqual(response["error"], "network_error")
+                self.assertEqual(len(b.read(prefs, {})["locations"]), 2)
+
+    def test_invalid_places_are_rejected(self):
+        self.assertIsNone(b.clean_location({"name": "Bad", "latitude": 100, "longitude": 0}))
+        self.assertIsNone(b.clean_location({"name": "", "latitude": 48, "longitude": 16}))
+
+
+if __name__ == "__main__":
+    unittest.main()
