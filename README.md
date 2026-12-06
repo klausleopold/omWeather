@@ -143,6 +143,7 @@ See the [privacy and data handling details](docs/privacy.md).
 - [Contributing](CONTRIBUTING.md)
 - [Security reporting](SECURITY.md)
 - [Marketplace preparation](docs/marketplace.md)
+- [Local quality review and limitations](docs/quality-review.md)
 
 For support after publication, use the repository's issue tracker for general
 bugs and feature ideas; report security problems privately.

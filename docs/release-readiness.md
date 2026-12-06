@@ -1,26 +1,30 @@
 # First public release: readiness gates
 
-Baseline: 11 backend tests pass; manifest validation passes. No remote existed.
-Public release and marketplace submission require separate owner approval.
+Public GitHub publication, release tags and Marketplace submission each
+require explicit owner approval.
 
-## Audit findings / work remaining
-- P0: license ownership and third-party attribution review before publication.
-- Done locally: Git-managed installation, real add/update/remove and migration verified (see marketplace.md).
-- P1: location-specific timezone, geocoding language, display units, settings persistence.
-- P1: validate malformed remote and cached data, concurrent refresh/state writes,
-  stale cache compatibility and location changes.
-- P1: review all QML display sinks and shared component behavior.
-- P1: measure idle CPU/RAM, refresh requests across monitors, popup/render latency.
-- P1: test keyboard/mouse interaction, theme/scale, offline and clean install/update/removal.
-- P1: capture privacy-safe real screenshots and root preview image.
-- Done locally: new Marketplace ID checked against local catalog and published registry; recheck before submission.
-- P2: document API limits, external services, local state and support policy.
+## Completed locally
 
-Do not claim a completed gate until evidence is recorded.
+- Phase 1: baseline Git history, workflow policy and local checks.
+- Phase 2: English/German/system language, units, location timezone, refresh
+  and chart settings implemented and installed.
+- Phase 3: cache/location robustness, shared-state coordination, symbol and
+  elided-label tooltips; functional changes accepted by Klaus Leopold.
+- Phase 4: permanent ID, author, Git-managed install/update/remove and
+  exact legacy configuration migration verified. See [marketplace.md](marketplace.md).
+- Phase 5 preparation: professional English README, actual screenshots,
+  root preview, privacy/development documentation, contribution/security
+  policies, changelog, CI and issue/PR templates; local review and additional
+  performance/concurrency/keyboard evidence in [quality-review.md](quality-review.md).
 
-## Phase 3: robustness pass
-- Added regression coverage for malformed cache entries, offline schema compatibility, consecutive forecast dates and invalid negative weather readings.
-- Serialize cache refreshes and preference updates across widget instances using local file locks. Retry location refresh when the UI worker is busy; clear weather when the shared location changes.
-- Verification: 17 Python tests, JS conversion tests, manifest validation and offscreen bar rendering passed. Live desktop interaction, concurrency stress tests and performance measurements remain open.
+## Still required
 
-Phase 3 functional changes were accepted by Klaus; exhaustive performance and multi-monitor measurements remain unrecorded. Phase 4 local compatibility and migration checks are documented in [marketplace.md](marketplace.md).
+- Author selects the software license and confirms applicable rights.
+- Author reviews project, screenshots and remaining limitations before phase 6.
+- Refresh privacy/history review and ID uniqueness check before publication.
+- Exhaustive long-running and multi-monitor/theme/scale testing remain
+  unverified; see local quality evidence and scope.
+- Hosted CI, branch protection, release and Marketplace checks cannot be
+  claimed until the corresponding authorized public stages occur.
+
+Do not advance to publication or claim an unmeasured gate has passed.
