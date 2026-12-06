@@ -18,3 +18,8 @@ Public release and marketplace submission require separate owner approval.
 - P2: document API limits, external services, local state and support policy.
 
 Do not claim a completed gate until evidence is recorded.
+
+## Phase 3: robustness pass
+- Added regression coverage for malformed cache entries, offline schema compatibility, consecutive forecast dates and invalid negative weather readings.
+- Serialize cache refreshes and preference updates across widget instances using local file locks. Retry location refresh when the UI worker is busy; clear weather when the shared location changes.
+- Verification: 17 Python tests, JS conversion tests, manifest validation and offscreen bar rendering passed. Live desktop interaction, concurrency stress tests and performance measurements remain open.

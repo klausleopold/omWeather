@@ -113,12 +113,49 @@ class WeatherTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             loc, cache = Path(tmp)/"location.json", Path(tmp)/"cache.json"
             b.save(loc, {"name": "Wien", "latitude": 48, "longitude": 16})
-            b.save(cache, {"key": [48,16,"Wien"], "timestamp": 0, "report": {"stale": False}})
+            b.save(cache, {"schema": b.CACHE_SCHEMA, "key": [48,16,"Wien"], "timestamp": 0, "report": b.normalize(fixture(), {"name":"Wien"})})
             with patch.object(b, "LOCATION", loc), patch.object(b, "CACHE", cache), patch.object(b, "request", side_effect=OSError):
                 self.assertTrue(b.fetch()["stale"])
                 b.save(loc, {"name": "Graz", "latitude": 47, "longitude": 15})
                 with self.assertRaises(OSError):
                     b.fetch()
+
+    def test_invalid_cache_recovers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, cache = Path(tmp)/"location", Path(tmp)/"cache"
+            b.save(loc, {"name":"Wien","latitude":48,"longitude":16})
+            with patch.object(b,"LOCATION",loc), patch.object(b,"CACHE",cache), patch.object(b,"request",return_value=fixture()) as remote:
+                for timestamp in ("bad", 99999999999, 0):
+                    b.save(cache, {"schema":7,"key":[48,16,"Wien"],"timestamp":timestamp,"report":None})
+                    self.assertEqual(len(b.fetch()["days"]),14)
+                self.assertEqual(remote.call_count,3)
+                b.fetch()
+                self.assertEqual(remote.call_count,3)
+
+    def test_invalid_cache_not_used_offline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, cache = Path(tmp)/"location", Path(tmp)/"cache"
+            b.save(loc, {"name":"Wien","latitude":48,"longitude":16})
+            b.save(cache, {"schema":6,"key":[48,16,"Wien"],"timestamp":0,"report":{}})
+            with patch.object(b,"LOCATION",loc), patch.object(b,"CACHE",cache), patch.object(b,"request",side_effect=OSError):
+                with self.assertRaises(OSError):
+                    b.fetch()
+
+    def test_invalid_numeric_weather_values(self):
+        d = fixture()
+        d["daily"]["precipitation_sum"][0] = -1
+        d["hourly"]["wind_speed_10m"][0] = -1
+        d["current"]["relative_humidity_2m"] = 101
+        report = b.normalize(d, {"name":"Wien"})
+        self.assertIsNone(report["days"][0]["rain"])
+        self.assertIsNone(report["days"][0]["hours"][0]["wind"])
+        self.assertIsNone(report["current"]["relative_humidity_2m"])
+
+    def test_duplicate_date_rejected(self):
+        d = fixture()
+        d["daily"]["time"][1] = d["daily"]["time"][0]
+        with self.assertRaises(ValueError):
+            b.normalize(d, {"name":"Wien"})
 
     def test_plain_text_components(self):
         root = Path(__file__).resolve().parents[1]

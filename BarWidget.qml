@@ -46,7 +46,7 @@ Ui.BarWidget {
     }
 
     function number(value, decimals) {
-        if (value === null || value === undefined) return "—"
+        if (typeof value !== "number" || !isFinite(value)) return "—"
         var digits = decimals || 0
         var scale = Math.pow(10, digits)
         return (Math.round(value * scale) / scale || 0).toLocaleString(Qt.locale(strings.formatLocale), "f", digits)
@@ -167,12 +167,12 @@ Ui.BarWidget {
                     var reply = JSON.parse(text)
                     if (!reply.ok) { root.errorKey = reply.error || "network_error"; return }
                     if (reply.report) root.report = reply.report
-                    else if (root.pending.action === "location") root.report = null
+                    else if (root.pending.action === "location" || root.pending.action === "fetch") root.report = null
                     if (reply.results) root.results = reply.results
                     if (reply.preferences) {
                         var previous = root.display
                         root.display = reply.preferences
-                        if (previous.temperatureExpanded !== root.display.temperatureExpanded || root.pending.action !== "preferences" && !root.report) temperatureChart.expanded = root.display.temperatureExpanded
+                        if (previous.temperatureExpanded !== root.display.temperatureExpanded) temperatureChart.expanded = root.display.temperatureExpanded
                         if (previous.windExpanded !== root.display.windExpanded) windChart.expanded = root.display.windExpanded
                         if (previous.rainExpanded !== root.display.rainExpanded) rainChart.expanded = root.display.rainExpanded
                         root.autoRefresh = reply.preferences.autoRefresh
@@ -186,12 +186,12 @@ Ui.BarWidget {
         }
     }
     FileView {
-        path: Quickshell.env("HOME") + "/.local/state/omarchy/settings/weather.json"
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/settings/weather.json"
         watchChanges: true
         printErrors: false
-        onFileChanged: { reload(); locationDelay.restart() }
+        onFileChanged: { reload(); root.report = null; locationDelay.restart() }
     }
-    Timer { id: locationDelay; interval: 1000; onTriggered: root.run({action: "fetch"}) }
+    Timer { id: locationDelay; interval: 1000; onTriggered: { if (worker.running) restart(); else root.run({action: "fetch"}) } }
     Ui.WidgetButton {
         id: button
         anchors.fill: parent

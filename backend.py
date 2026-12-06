@@ -3,6 +3,8 @@
 import datetime as dt
 import json
 import math
+import fcntl
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
@@ -16,6 +18,15 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))
 CACHE = STATE / "omweather/cache.json"
 PREFS = STATE / "omweather/preferences.json"
 LOCATION = STATE / "omarchy/settings/weather.json"
+CACHE_SCHEMA = 7
+
+
+@contextmanager
+def state_lock(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.with_suffix(".lock").open("a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        yield
 
 
 def read(path, fallback):
@@ -51,6 +62,11 @@ def number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
 
 
+def nonnegative(value):
+    value = number(value)
+    return value if value is not None and value >= 0 else None
+
+
 def probability(value):
     value = number(value)
     return value if value is not None and 0 <= value <= 100 else None
@@ -66,12 +82,15 @@ def normalize(data, location):
     zone = ZoneInfo(timezone)
     if len(daily["time"]) != 14 or not 300 <= len(hourly["time"]) <= 350:
         raise ValueError("incomplete forecast")
+    dates = [dt.date.fromisoformat(x) for x in daily["time"]]
+    if any(b-a != dt.timedelta(days=1) for a,b in zip(dates, dates[1:])):
+        raise ValueError("nonconsecutive forecast days")
     days = []
     for i, date in enumerate(daily["time"]):
         dt.date.fromisoformat(date)
         day = {"date": date}
         for field, source in [("code", "weather_code"), ("min", "temperature_2m_min"), ("max", "temperature_2m_max"), ("rain", "precipitation_sum"), ("wind", "wind_speed_10m_max")]:
-            day[field] = number(daily[source][i])
+            day[field] = (nonnegative if field in ("rain","wind") else number)(daily[source][i])
         gusts = daily.get("wind_gusts_10m_max", [])
         gust = number(gusts[i]) if i < len(gusts) else None
         day["gusts"] = gust if gust is not None and gust >= 0 else None
@@ -91,20 +110,47 @@ def normalize(data, location):
             # Accumulations are end-of-interval values. The 02:00 bin covers
             # 00–02, summing 01:00 + 02:00; never borrow tomorrow's rain.
             indexes = [j - 1, j] if j > 0 else []
-            amounts = [number(hourly["precipitation"][k]) for k in indexes]
+            amounts = [nonnegative(hourly["precipitation"][k]) for k in indexes]
             rows.append({"time": time[11:16], "temp": number(hourly["temperature_2m"][j]),
-                         "code": number(hourly["weather_code"][j]), "wind": number(hourly["wind_speed_10m"][j]),
+                         "code": number(hourly["weather_code"][j]), "wind": nonnegative(hourly["wind_speed_10m"][j]),
                          "probability": probability_at(hourly.get("precipitation_probability"), j),
                          "rain": round(sum(amounts), 2) if amounts and all(x is not None for x in amounts) else None})
         day["hours"] = rows
         days.append(day)
     current = {key: number(data["current"].get(key)) for key in ["temperature_2m", "apparent_temperature", "relative_humidity_2m", "weather_code", "is_day", "wind_speed_10m", "surface_pressure"]}
+    current["relative_humidity_2m"] = probability(current["relative_humidity_2m"])
+    current["wind_speed_10m"] = nonnegative(current["wind_speed_10m"])
+    current["surface_pressure"] = nonnegative(current["surface_pressure"])
     current["time"] = str(data["current"]["time"])[:16]
     return {"location": str(location["name"])[:120], "current": current, "days": days,
             "updated": dt.datetime.now(zone).isoformat(timespec="minutes"), "timezone": timezone, "stale": False}
 
 
+def valid_cached_report(cached, key):
+    if cached.get("schema") != CACHE_SCHEMA or cached.get("key") != key:
+        return None
+    report = cached.get("report")
+    if not isinstance(report, dict) or report.get("location") != key[2]:
+        return None
+    days = report.get("days")
+    if not isinstance(report.get("current"), dict) or not isinstance(days, list) or len(days) != 14:
+        return None
+    if not isinstance(report.get("updated"), str) or not isinstance(report.get("timezone"), str):
+        return None
+    if any(not isinstance(day, dict) or not isinstance(day.get("date"), str)
+           or not isinstance(day.get("hours"), list)
+           or any(not isinstance(row, dict) or not isinstance(row.get("time"), str) for row in day["hours"])
+           for day in days):
+        return None
+    return report
+
+
 def fetch(force=False):
+    with state_lock(CACHE):
+        return fetch_locked(force)
+
+
+def fetch_locked(force=False):
     location = read(LOCATION, {})
     location = location if isinstance(location, dict) else {}
     lat, lon = number(location.get("latitude")), number(location.get("longitude"))
@@ -114,8 +160,10 @@ def fetch(force=False):
     cached = read(CACHE, {})
     cached = cached if isinstance(cached, dict) else {}
     now = dt.datetime.now().timestamp()
-    if not force and cached.get("schema") == 7 and cached.get("key") == key and now - cached.get("timestamp", 0) < 900:
-        return cached["report"]
+    report = valid_cached_report(cached, key)
+    timestamp = number(cached.get("timestamp"))
+    if not force and report is not None and timestamp is not None and 0 <= now - timestamp < 900:
+        return report
     try:
         data = request("api.open-meteo.com", "/v1/forecast", {
             "latitude": lat, "longitude": lon, "models": "geosphere_seamless",
@@ -124,12 +172,11 @@ def fetch(force=False):
             "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,precipitation_probability_max,sunshine_duration,daylight_duration",
             "wind_speed_unit": "kmh", "forecast_days": 14, "timezone": "auto"})
         report = normalize(data, location)
-        save(CACHE, {"schema": 7, "key": key, "timestamp": now, "report": report})
+        save(CACHE, {"schema": CACHE_SCHEMA, "key": key, "timestamp": now, "report": report})
         return report
     except Exception:
-        if cached.get("key") == key and "report" in cached:
-            cached["report"]["stale"] = True
-            return cached["report"]
+        if valid_cached_report(cached, key) is not None:
+            return {**cached["report"], "stale": True}
         raise
 
 
@@ -179,6 +226,13 @@ def preferences():
 
 
 def main(req):
+    if req.get("action") in ("location", "preferences"):
+        with state_lock(PREFS):
+            return dispatch(req)
+    return dispatch(req)
+
+
+def dispatch(req):
     action = req.get("action", "fetch")
     if action == "search":
         query = str(req.get("query", "")).strip()[:100]
