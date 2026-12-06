@@ -30,3 +30,27 @@ The plugin needs no sudo or system service. Python uses bounded HTTPS requests
 to Open-Meteo, writes cache/preferences under the user state directory, and
 calls the stock weather-location command when the user explicitly selects a
 location. Review those capabilities before enablement.
+
+## Local lifecycle verification (Omarchy 4.6.0-1)
+
+The actual Omarchy CLI installed the new ID from the local Git repository,
+leaving the running legacy widget enabled and the new copy disabled. A
+subsequent real update fast-forwarded from `1cd6c06` to `901b058`; the
+installed checkout matched the expected commit. Removing the new test copy
+removed both its directory and registry entry without disabling the legacy
+widget.
+
+The local migration helper then reinstalled the new ID and migrated the running
+widget. Comparing the complete parsed shell configuration before and after
+showed only the expected ID replacement. Byte-level checks of the saved
+preferences and shared weather location confirmed they were unchanged.
+The old directory was archived outside the plugin discovery path.
+The new ID appeared enabled in the registry and the old ID was absent.
+The popup opened under the new ID, temperature, wind and rain chart IPC
+returned valid diagnostics, and the live popup was visually inspected.
+No matching plugin-specific QML errors appeared in the checked journal window.
+
+24 Python tests (including seven migration/installer checks), JavaScript
+display tests and Omarchy manifest validation passed. These tests exercise
+the real installed Git CLI and local migration; public GitHub installation,
+Marketplace validation and maintainer review remain unperformed.
