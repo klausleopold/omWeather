@@ -1,4 +1,6 @@
 import copy
+from concurrent.futures import ThreadPoolExecutor
+import time
 import datetime as dt
 import importlib.util
 import json
@@ -156,6 +158,31 @@ class WeatherTests(unittest.TestCase):
         d["daily"]["time"][1] = d["daily"]["time"][0]
         with self.assertRaises(ValueError):
             b.normalize(d, {"name":"Wien"})
+
+    def test_parallel_refreshes_share_one_fresh_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, cache = Path(tmp)/"location", Path(tmp)/"cache"
+            b.save(loc, {"name":"Test City","latitude":48,"longitude":16})
+            def remote(*args, **kwargs):
+                time.sleep(0.02)
+                return fixture()
+            with patch.object(b,"LOCATION",loc), patch.object(b,"CACHE",cache), patch.object(b,"request",side_effect=remote) as request:
+                with ThreadPoolExecutor(max_workers=6) as pool:
+                    reports = list(pool.map(lambda _: b.fetch(), range(6)))
+                self.assertEqual(request.call_count, 1)
+                self.assertTrue(all(report == reports[0] for report in reports))
+
+    def test_parallel_preference_updates_preserve_independent_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, prefs = Path(tmp)/"location", Path(tmp)/"prefs"
+            changes = {"language":"de","temperatureUnit":"F","windUnit":"kn",
+                       "rainUnit":"in","pressureUnit":"inHg","refreshMinutes":60}
+            with patch.object(b,"LOCATION",loc), patch.object(b,"PREFS",prefs):
+                with ThreadPoolExecutor(max_workers=6) as pool:
+                    list(pool.map(lambda pair: b.main({"action":"preferences","display":dict([pair])}), changes.items()))
+                result = b.preferences()
+                for key,value in changes.items():
+                    self.assertEqual(result[key], value)
 
     def test_plain_text_components(self):
         root = Path(__file__).resolve().parents[1]

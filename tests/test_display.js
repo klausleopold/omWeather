@@ -46,3 +46,14 @@ for (const locale of ["en", "de"]) {
         assert.ok(typeof catalog[key] === "string" && catalog[key].length > 0, locale + ": " + key);
     }
 }
+
+// Both catalogs must offer the same keys, with matching argument placeholders.
+const en = JSON.parse(fs.readFileSync(path.join(__dirname, "../i18n/en.json"), "utf8"));
+const de = JSON.parse(fs.readFileSync(path.join(__dirname, "../i18n/de.json"), "utf8"));
+assert.deepEqual(Object.keys(en).sort(), Object.keys(de).sort());
+for (const key of Object.keys(en)) {
+    assert.equal(typeof en[key], "string");
+    assert.equal(typeof de[key], "string");
+    assert.deepEqual((en[key].match(/%[1-9]\d*/g) || []).sort(),
+                     (de[key].match(/%[1-9]\d*/g) || []).sort(), key);
+}

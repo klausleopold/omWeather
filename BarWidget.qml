@@ -321,6 +321,7 @@ Ui.BarWidget {
                     }
                 }
                 Label { text: strings.t("about"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: root.muted }
+                Label { text: strings.t("data_credits"); Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: Commons.Style.font.caption; color: root.muted }
                 Label { text: strings.t("privacy"); Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: Commons.Style.font.caption; color: root.muted }
             }
             RowLayout {
@@ -409,7 +410,9 @@ Ui.BarWidget {
                                 width: parent.width
                                 height: Commons.Style.space(52)
                                 radius: Commons.Style.cornerRadius
-                                color: headerMouse.containsMouse || day.expanded ? Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.07) : "transparent"
+                                color: headerMouse.containsMouse || day.expanded || activeFocus ? Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.07) : "transparent"
+                                border.width: activeFocus ? 1 : 0
+                                border.color: Commons.Color.accent
                                 activeFocusOnTab: true
                                 onActiveFocusChanged: {
                                     if (!activeFocus) return
@@ -421,7 +424,11 @@ Ui.BarWidget {
                                 }
                                 Accessible.role: Accessible.Button
                                 Accessible.name: root.dayLabel(day.modelData.date, day.index)
+                                Accessible.expandable: true
+                                Accessible.expanded: day.expanded
+                                Accessible.onPressAction: day.expanded = !day.expanded
                                 Keys.onReturnPressed: day.expanded = !day.expanded
+                                Keys.onEnterPressed: day.expanded = !day.expanded
                                 Keys.onSpacePressed: day.expanded = !day.expanded
                                 Item {
                                     anchors.fill: parent

@@ -61,5 +61,6 @@
   "metric": "Metrisch",
   "imperial": "Imperial",
   "pressure": "Luftdruck %1",
-  "about": "omWeather · Klaus Leopold · Open-Meteo / GeoSphere Austria / ECMWF"
+  "about": "Über & Credits · Autor: Klaus Leopold (@klausleopold)",
+  "data_credits": "Wetterdaten: Open-Meteo · GeoSphere Austria · ECMWF"
 }
