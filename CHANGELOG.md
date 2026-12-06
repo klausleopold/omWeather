@@ -3,9 +3,9 @@
 All notable changes are documented here. Versioning after the first release
 will follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [1.0.0] - 2026-12-06
 
-Initial public release preparation; no version has been tagged or published yet.
+First stable release of omWeather for Omarchy.
 
 ### Added
 - Current modelled weather and 14-day forecast, expandable two-hour rows.

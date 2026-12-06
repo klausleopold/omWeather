@@ -32,9 +32,9 @@ No additional Python packages, account, API key or root privileges are needed.
 
 ## Installation
 
-omWeather is available as source code on GitHub. The first tagged release is
-being prepared. Install the current source using Omarchy's official plugin
-manager:
+See [GitHub Releases](https://github.com/klausleopold/omWeather/releases) for
+versioned source snapshots. Install the current default branch using Omarchy's
+official plugin manager:
 
 ```sh
 omarchy plugin add https://github.com/klausleopold/omWeather.git --enable
