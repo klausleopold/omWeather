@@ -8,3 +8,6 @@ explicit local location/preferences controls. Backend stdout is JSON only.
 All UI display sinks must remain PlainText, including city names and shared
 Button labels. No dynamic tooltips. Use model `geosphere_seamless` and preserve
 the visible AROME/ECMWF attribution. Missing values are not zero or clear skies.
+
+Use kl-ai-coding-workflow and kl-git-workflow for every change.
+Local preparation only: no remote publication, release tag or marketplace submission before explicit owner approval.
