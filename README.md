@@ -1,130 +1,162 @@
 # omWeather
 
-Native Omarchy/Quickshell bar plugin. Current modelled weather, 14 daily
-summaries starting today, independently expandable two-hour forecasts.
-Temperature and condition are instantaneous at the displayed hour; precipitation
-is the preceding two-hour accumulation (the first 00:00 entry shows no rain
-value because the preceding hour is unavailable). Daily min/max and rain use the full local calendar day, not sampled
-two-hour values. Forecasts beyond a week are substantially less certain.
+A native weather widget for the [Omarchy](https://omarchy.org/) desktop,
+built with Quickshell. See current conditions and a compact, interactive
+14-day forecast without leaving your desktop.
 
-## Sources and attribution
+![Current conditions, 14-day temperature trend and sunshine duration](preview.png)
 
-[GeoSphere Austria](https://www.geosphere.at/de) AROME via
-[Open-Meteo](https://open-meteo.com/en/docs/geosphere-austria-api), model
-`geosphere_seamless`: AROME first ~60h, ECMWF IFS afterwards. Data: CC BY 4.0.
-The current conditions are model data, not live station observations.
-No account, key, paid service or IP geolocation required. Open-Meteo's free
-noncommercial endpoint and terms apply. Outside the AROME domain, do not assume
-AROME coverage. The selected location determines the forecast timezone; metric units are the default.
+## Features
 
-## Install / update / remove
+- Current modelled temperature, feels-like temperature, weather condition,
+  humidity, surface pressure and wind.
+- Fourteen full local-calendar days, with expandable two-hour forecast details.
+- Independently collapsible temperature, wind/gust and precipitation charts,
+  daily weather symbols, sunshine hours and explanatory hover tooltips.
+- Saved locations, search and a shared location with Omarchy's built-in weather.
+- System, English and German language; metric/US imperial presets and
+  independent temperature, wind, precipitation and pressure units.
+- Location-aware forecast timezone, 12/24-hour clock, automatic refresh
+  toggle and interval, configurable initial chart expansion.
+- Native theme styling, keyboard navigation and offline fallback to the last
+  valid forecast for the same location.
 
-Requires Omarchy with shell plugin support (tested on Omarchy 4.6.0) and Python 3
-with the standard library and system timezone data. No additional Python packages.
-Review the source before enabling any third-party plugin.
+## Requirements
 
-Once the repository is published, the standard Omarchy commands are:
+- Omarchy with shell plugin support (locally tested on **4.6.0-1**).
+- Python 3.9 or newer with the standard library, system timezone data, and the
+  included Omarchy weather-location command.
+- Git for installation and updates; internet access for fresh weather and search.
+
+No additional Python packages, account, API key or root privileges are needed.
+
+## Installation
+
+This project is being prepared for its first public release. The public GitHub
+repository is not available yet.
+
+Once published, install from the repository URL using Omarchy's official
+plugin manager:
 
 ```sh
 omarchy plugin add <public-repository-git-url> --enable
+```
+
+Move the widget using the bar settings or the standard Omarchy commands.
+The plugin does not disable the built-in weather widget. If you want only
+omWeather, you can explicitly disable the stock widget:
+
+```sh
+omarchy plugin disable omarchy.weather
+```
+
+Update or remove omWeather:
+
+```sh
 omarchy plugin update klausleopold.omweather
 omarchy plugin remove klausleopold.omweather
 ```
 
-The public URL is not available yet. From a committed local developer checkout,
-the same Git-managed installation is available via `python3 install.py`.
-This helper uses the official add/update commands with a local Git URL,
-only deploys committed source, and refuses to overwrite local changes in the
-installed checkout or to change its origin. It installs into
-`~/.config/omarchy/plugins/klausleopold.omweather`.
+Review the source before enabling any third-party plugin. Omarchy runs plugins
+as unsandboxed desktop-user code; updates follow the upstream Git repository.
+Reloads may close open shell popups and discard RAM-only drafts.
 
-For an existing development installation under the old ID `klaus.omweather`,
-run the local helper once. It backs up shell.json, changes only the old ID
-references (including the exact bar slot and its settings), and archives the
-old installation outside the watched plugin directory. Forecast preferences,
-saved places, shared location and cache are unchanged. If both IDs are already
-configured it refuses to guess which one to keep.
-Fresh installs do not disable the built-in weather widget; you can optionally
-remove it from the bar with `omarchy plugin disable omarchy.weather`.
-Plugin reloads or restarts may close open popups and lose RAM-only drafts.
+Removal preserves saved locations and preferences for future reinstalls. To
+restore stock weather, run `omarchy plugin enable omarchy.weather` and choose
+its position. See [local development and migration](docs/development.md) for
+the local Git installer and recovery instructions.
 
-Removal leaves the forecast cache and preferences in the user state directory
-so reinstalling retains your settings. If you want to restore stock weather,
-use `omarchy plugin enable omarchy.weather` with your preferred placement.
-The location is shared with Omarchy; do not delete it when removing omWeather.
+## Usage
 
-Click bar weather to open; click a day to expand; Tab + Enter/Space also works;
-Escape/outside click closes. Middle click refreshes. Gear: location search,
-manual refresh, automatic-refresh toggle. Location is shared with the stock
-Omarchy weather setting. Requests are fixed HTTPS, bounded to 1 MB / 15s.
-Automatic refresh every 15 minutes (disable via gear); last successful data
-is cached and marked stale if refresh fails. No IP location lookup is used.
+| Action | How |
+| --- | --- |
+| Open / close | Click the weather widget; Escape or outside click closes |
+| Refresh weather | Middle-click the bar widget, or Refresh in settings |
+| Change location | Select a saved place in the header; use the gear to search |
+| Expand a day or chart | Click its header, or Tab to it and press Enter/Space |
+| Read a weather symbol | Hover over it for the localized description |
+| Navigate the forecast | Scroll, or use Page Up/Down and Home/End |
+| Change settings | Use the gear: language, units, clock, refresh and chart defaults |
 
-State: `~/.local/state/omweather/`; shared location:
-`~/.local/state/omarchy/settings/weather.json`. Backend errors do not erase data.
+Settings and up to 30 saved places persist across shell restarts. Changing the
+selected place also updates the built-in Omarchy weather location. Units are
+converted for display without fetching new data; the cache stays metric.
 
-The header dropdown switches between saved places. Add a place using the gear's
-city search and select a result; the previous place stays in the list. Places
-and the selected location survive shell restarts. Up to 30 places are retained,
-deduplicated by coordinates; the automatic-refresh toggle preserves the list.
-Switching also updates the shared Omarchy weather location. If loading a newly
-selected place fails, the old place's weather is cleared rather than relabelled.
+### Forecast views
 
-## Verification / recovery
+![Wind speed and gusts chart](docs/screenshots/wind.png)
 
-`python3 -B -m unittest discover -s tests -v`
+![Precipitation amount and probability chart](docs/screenshots/precipitation.png)
 
-`omarchy plugin validate .`
+![Expanded two-hour forecast](docs/screenshots/daily-details.png)
 
-`OMARCHY_PATH=/usr/share/omarchy omarchy-shell shell summon klausleopold.omweather`
+![Settings and display preferences](docs/screenshots/settings.png)
 
-Check popup, day expansion, scroll to day 14, Escape and reopen; inspect user
-journal for plugin errors. The local helper saves timestamped backups under
-`$XDG_STATE_HOME/omweather/backups` (default `~/.local/state/omweather/backups`).
-To revert a migration, restore the archived legacy plugin and reverse only its
-ID change in the bar entry using the backup as a reference. Source lives
-here, not in the installed copy. Never edit `/usr/share/omarchy`.
+All images are cropped from the running plugin, not mockups. Private location
+names, surrounding desktop content and image metadata have been omitted.
+Forecast values are examples from the capture, not a current forecast.
 
-Precipitation probability: daily maximum in the summary; hourly probability at
-the displayed time in expanded rows (not a computed two-hour event probability).
-Missing/out-of-range probabilities display as —, not 0%.
+## How to interpret the data
 
-The scrollable forecast starts with a temperature line chart, then the wind and rain
-charts, followed by the expandable day list. The temperature chart plots the full-day maximum (accent) and minimum (foreground) for all
-14 days, including today, with date and °C axes. Missing values leave gaps.
-It uses existing forecast data and makes no additional network requests.
-`OMARCHY_PATH=/usr/share/omarchy omarchy-shell klausleopold.omweather temperature`
-opens the panel at the chart.
+| Display | Meaning |
+| --- | --- |
+| Temperature curve | Daily minimum and maximum for the full local day |
+| Wind chart | Daily maximum wind speed and maximum gust speed at 10 m |
+| Rain bars | Total daily precipitation |
+| Rain probability line | Highest hourly probability that day, not the probability of any rain over the entire day |
+| Sunshine strip | Modelled sunshine relative to daylight duration; full yellow means sunshine throughout daylight, not 24 hours |
+| Two-hour rows | Temperature, condition and wind at the shown time; precipitation accumulated over the preceding two hours; probability at the shown hour |
 
-Temperature points show rounded °C labels directly above maxima and below
-minima; hover shows only weekday and date. A second chart
-below combines the original daily precipitation amount (bars, left mm axis)
-with the daily maximum hourly precipitation probability (line, right % axis).
-Labels and hover use the same daily source fields as the forecast rows.
-The percentage is not a probability of any rain over the whole day; no amount
-is multiplied by a probability. Missing fields leave gaps, genuine zeros remain.
-`omarchy-shell klausleopold.omweather precipitation` opens at the rain chart.
+The first available 00:00 row has no two-hour precipitation total when
+the previous hour is absent. Missing values are shown as a dash or chart gap,
+not zero; forecasts beyond a week are increasingly uncertain. Current
+conditions are model data, not live station observations.
 
-Hover over a weather symbol in the bar, current conditions, charts or daily/hourly
-forecast to see its description in the selected language. Below the
-date axis, a grey-to-yellow strip shows `sunshine_duration / daylight_duration`
-(clamped to 0–1), with sunshine hours beneath each day. Full yellow means
-sunshine throughout daylight, not 24 hours. Missing data has an unfilled swatch
-and no hours value; zero sunshine is a genuine grey swatch with 0.0 h. Sunshine
-hours are modelled, like the temperature forecasts.
+## Weather sources, privacy and service limits
 
-All three charts expand/collapse via their heading (mouse or Tab + Enter/Space).
-They start expanded and retain their state when closing/reopening the popup.
-The wind chart uses full-day `wind_speed_10m_max` and `wind_gusts_10m_max`
-from the same GeoSphere seamless response, in km/h; missing gusts leave gaps.
-Böen/gusts are accent-colored, wind speed uses the foreground color.
-`omarchy-shell klausleopold.omweather wind` opens at the wind chart.
+Forecasts use [Open-Meteo](https://open-meteo.com/) with the
+[`geosphere_seamless` model](https://open-meteo.com/en/docs/geosphere-austria-api):
+[GeoSphere Austria](https://www.geosphere.at/) AROME for approximately the first
+60 hours where available, then [ECMWF](https://www.ecmwf.int/) IFS. Coverage
+depends on the location. Weather data attribution: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The source is also credited in the plugin.
 
-## Display settings (development branch)
+Forecast calls send the selected coordinates to Open-Meteo. Location search
+sends the entered query to Open-Meteo's geocoding endpoint. There is no IP
+geolocation, analytics, advertising or account tracking in omWeather.
+The provider receives normal network request information, including IP address.
+Only the free noncommercial API is currently supported. Its
+[terms and limits](https://open-meteo.com/en/terms) apply regardless of the
+plugin's software license; commercial API use requires an appropriate service
+arrangement.
 
-The gear offers system/English/German language, metric/imperial presets or
-individually selected units, 12/24-hour time, refresh intervals and initial
-chart expansion. Temperature, wind, precipitation and surface pressure
-are converted at display time; forecast cache values remain metric.
-The forecast requests the selected location's timezone automatically.
-Author: Klaus Leopold (GitHub: @klausleopold).
+The default refresh is every 15 minutes while the shell runs; choose 30/60
+minutes or disable automatic refresh under settings. A fresh same-location
+cache is reused for 15 minutes. On a failed request the last compatible cache
+for that place is marked stale; another place's forecast is never substituted.
+See the [privacy and data handling details](docs/privacy.md).
+
+## Development and support
+
+- [Development, validation and recovery](docs/development.md)
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security reporting](SECURITY.md)
+- [Marketplace preparation](docs/marketplace.md)
+
+For support after publication, use the repository's issue tracker for general
+bugs and feature ideas; report security problems privately.
+
+## Author & credits
+
+**Klaus Leopold** — author and developer, [@klausleopold](https://github.com/klausleopold).
+
+Weather data: Open-Meteo, GeoSphere Austria and ECMWF.
+Desktop integration: Omarchy, Quickshell, Qt/QML and the system-provided
+weather glyphs/font. These projects and data providers are independent of
+omWeather and retain their respective licenses.
+
+## License
+
+Software license selection is pending the author's decision before public release.
+Weather data and third-party technologies retain their own terms.
