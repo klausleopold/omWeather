@@ -19,6 +19,7 @@ Column {
     property string maximumLabel: ""
     property string minimumLabel: ""
     property var weatherIcon: function(code) { return "" }
+    property var weatherDescription: function(code) { return "" }
     property string sunshineLabel: ""
     property color sunYellow: "#f6ca4d"
     property color sunGrey: "#707070"
@@ -109,12 +110,13 @@ Column {
         visible: root.decorations
         Repeater {
             model: root.days
-            Label {
+            WeatherSymbol {
                 required property var modelData
                 required property int index
                 width: Commons.Style.space(30)
                 x: root.dayX(index, parent.width) - width / 2
                 text: root.weatherIcon(modelData.code)
+                description: root.weatherDescription(modelData.code)
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: Commons.Style.space(21)
             }

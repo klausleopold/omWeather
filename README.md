@@ -77,7 +77,8 @@ The percentage is not a probability of any rain over the whole day; no amount
 is multiplied by a probability. Missing fields leave gaps, genuine zeros remain.
 `omarchy-shell klaus.omweather precipitation` opens at the rain chart.
 
-Above each temperature-chart day is its forecast weather symbol. Below the
+Hover over a weather symbol in the bar, current conditions, charts or daily/hourly
+forecast to see its description in the selected language. Below the
 date axis, a grey-to-yellow strip shows `sunshine_duration / daylight_duration`
 (clamped to 0–1), with sunshine hours beneath each day. Full yellow means
 sunshine throughout daylight, not 24 hours. Missing data has an unfilled swatch

@@ -24,6 +24,8 @@
   "unknown": "No data",
   "clear": "Clear",
   "partly": "Partly cloudy",
+  "clear_night": "Clear night",
+  "partly_night": "Partly cloudy night",
   "cloudy": "Overcast",
   "fog": "Fog",
   "drizzle": "Drizzle",

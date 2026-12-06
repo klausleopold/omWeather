@@ -30,7 +30,7 @@ def run(*args):
 
 run("omarchy", "plugin", "validate", str(source))
 target.mkdir(parents=True, exist_ok=True)
-for name in ("manifest.json", "BarWidget.qml", "Label.qml", "TemperatureChart.qml", "RainChart.qml", "WindChart.qml", "ChartHeader.qml", "backend.py", "LocalStrings.qml", "Display.js"):
+for name in ("manifest.json", "BarWidget.qml", "Label.qml", "WeatherSymbol.qml", "TemperatureChart.qml", "RainChart.qml", "WindChart.qml", "ChartHeader.qml", "backend.py", "LocalStrings.qml", "Display.js"):
     shutil.copy2(source / name, target / name)
 shutil.copytree(source / "i18n", target / "i18n", dirs_exist_ok=True)
 if update:

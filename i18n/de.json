@@ -24,6 +24,8 @@
   "unknown": "Keine Daten",
   "clear": "Klar",
   "partly": "Leicht bewölkt",
+  "clear_night": "Klare Nacht",
+  "partly_night": "Leicht bewölkte Nacht",
   "cloudy": "Bedeckt",
   "fog": "Nebel",
   "drizzle": "Nieselregen",

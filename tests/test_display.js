@@ -19,3 +19,30 @@ const converted = context.days(original, {temperatureUnit:"F", windUnit:"km/h", 
 assert.equal(converted[0].rain, 1);
 assert.equal(converted[0].gusts,null);
 assert.equal(original[0].rain,25.4);
+
+// Symbols and their descriptions share a finite set of translated WMO categories.
+const categories = {
+    clear: [0], partly: [1, 2], cloudy: [3], fog: [45, 48],
+    drizzle: [51, 53, 55, 56, 57], rain: [61, 63, 65, 66, 67],
+    snow: [71, 73, 75, 77, 85, 86], showers: [80, 81, 82],
+    storm: [95, 96, 99]
+};
+for (const [category, codes] of Object.entries(categories)) {
+    for (const code of codes) {
+        assert.equal(context.weatherCategory(code), category);
+        assert.equal(context.weatherDescriptionKey(code, false), category);
+    }
+}
+for (const value of [null, undefined, NaN, Infinity, -1, 1.5, 4, 100, "0", true, "<img>"]) {
+    assert.equal(context.weatherCategory(value), "unknown");
+    assert.equal(context.weatherDescriptionKey(value, true), "unknown");
+}
+assert.equal(context.weatherDescriptionKey(0, true), "clear_night");
+assert.equal(context.weatherDescriptionKey(2, true), "partly_night");
+assert.equal(context.weatherDescriptionKey(61, true), "rain");
+for (const locale of ["en", "de"]) {
+    const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, "../i18n", locale + ".json"), "utf8"));
+    for (const key of [...Object.keys(categories), "unknown", "clear_night", "partly_night"]) {
+        assert.ok(typeof catalog[key] === "string" && catalog[key].length > 0, locale + ": " + key);
+    }
+}

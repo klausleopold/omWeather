@@ -52,19 +52,8 @@ Ui.BarWidget {
         return (Math.round(value * scale) / scale || 0).toLocaleString(Qt.locale(strings.formatLocale), "f", digits)
     }
     function temp(value) { return value === null || value === undefined ? "—" : rounded(value, display.temperatureUnit, 0) + "°" + display.temperatureUnit }
-    function category(code) {
-        if (code === null || code === undefined) return "unknown"
-        if (code === 0) return "clear"
-        if (code <= 2) return "partly"
-        if (code === 3) return "cloudy"
-        if (code <= 48) return "fog"
-        if (code <= 57) return "drizzle"
-        if (code <= 67) return "rain"
-        if (code <= 77) return "snow"
-        if (code <= 82) return "showers"
-        if (code <= 86) return "snow"
-        return "storm"
-    }
+    function category(code) { return Display.weatherCategory(code) }
+    function weatherDescription(code, night) { return strings.t(Display.weatherDescriptionKey(code, night)) }
     function icon(code, night) {
         var key = category(code)
         return ({clear: night ? "" : "", partly: night ? "" : "", cloudy: "", fog: "", drizzle: "", rain: "", snow: "", showers: "", storm: "", unknown: "—"})[key]
@@ -196,9 +185,9 @@ Ui.BarWidget {
         id: button
         anchors.fill: parent
         bar: root.bar
-        text: root.current ? root.icon(root.current.weather_code, root.current.is_day === 0) + "  " + root.temp(root.current.temperature_2m) : "  —"
+        text: root.current ? root.icon(root.current.weather_code, root.current.is_day === 0) + "  " + root.temp(root.current.temperature_2m) : "—  —"
         active: root.opened
-        tooltipText: "omWeather"
+        tooltipText: root.current ? root.weatherDescription(root.current.weather_code, root.current.is_day === 0) : strings.t("unknown")
         onPressed: function(b) { if (b === Qt.MiddleButton) root.run({action: "fetch", force: true}); else root.toggle() }
     }
     Ui.KeyboardPanel {
@@ -338,7 +327,11 @@ Ui.BarWidget {
                 visible: !!root.current
                 Layout.fillWidth: true
                 spacing: Commons.Style.space(18)
-                Label { text: root.current ? root.icon(root.current.weather_code, root.current.is_day === 0) : ""; font.pixelSize: Commons.Style.space(48) }
+                WeatherSymbol {
+                    text: root.current ? root.icon(root.current.weather_code, root.current.is_day === 0) : ""
+                    description: root.current ? root.weatherDescription(root.current.weather_code, root.current.is_day === 0) : ""
+                    font.pixelSize: Commons.Style.space(48)
+                }
                 ColumnLayout {
                     Label { text: root.current ? root.temp(root.current.temperature_2m) : "—"; font.pixelSize: Commons.Style.space(34); font.bold: true }
                     Label { text: root.current ? strings.t(root.category(root.current.weather_code)) : ""; color: root.muted }
@@ -374,6 +367,7 @@ Ui.BarWidget {
                         maximumLabel: strings.t("maximum")
                         minimumLabel: strings.t("minimum")
                         weatherIcon: function(code) { return root.icon(code, false) }
+                        weatherDescription: function(code) { return root.weatherDescription(code, false) }
                         sunshineLabel: strings.t("sunshine_legend")
                     }
                     WindChart {
@@ -442,13 +436,17 @@ Ui.BarWidget {
                                         Label { width: parent.width; text: root.dayLabel(day.modelData.date, day.index); font.bold: day.index === 0 }
                                         Label { width: parent.width; text: strings.t(root.category(day.modelData.code)); color: root.muted; font.pixelSize: Commons.Style.font.caption }
                                     }
-                                    Label {
+                                    WeatherSymbol {
                                         id: weatherSymbol
                                         anchors.right: temperatures.left
                                         anchors.rightMargin: Commons.Style.space(10)
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: Commons.Style.space(32)
                                         text: root.icon(day.modelData.code, false)
+                                        description: root.weatherDescription(day.modelData.code, false)
+                                        // The header MouseArea owns row clicks and hover. Use its
+                                        // pointer position so it cannot obscure the symbol tooltip.
+                                        hoverActive: headerMouse.containsMouse && weatherSymbol.contains(headerMouse.mapToItem(weatherSymbol, headerMouse.mouseX, headerMouse.mouseY))
                                         horizontalAlignment: Text.AlignHCenter
                                         font.pixelSize: Commons.Style.space(23)
                                     }
@@ -485,7 +483,7 @@ Ui.BarWidget {
                                         width: parent.width
                                         height: Commons.Style.space(31)
                                         Label { text: root.timeLabel(modelData.time); Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(58); color: root.muted }
-                                        Label { text: root.icon(modelData.code, false); horizontalAlignment: Text.AlignHCenter; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(25) }
+                                        WeatherSymbol { text: root.icon(modelData.code, false); description: root.weatherDescription(modelData.code, false); horizontalAlignment: Text.AlignHCenter; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(25) }
                                         Label { text: strings.t(root.category(modelData.code)); Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 0; font.pixelSize: Commons.Style.font.caption }
                                         Label { text: root.temp(modelData.temp); Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(48); horizontalAlignment: Text.AlignRight }
                                         Label { text: root.amount(modelData.rain) + " · " + root.number(modelData.probability) + " %"; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth; Layout.preferredWidth: Commons.Style.space(140); horizontalAlignment: Text.AlignRight; color: root.muted }
