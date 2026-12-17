@@ -226,6 +226,40 @@ class WeatherTests(unittest.TestCase):
         self.assertIn("textFormat: Text.PlainText", (root/"Label.qml").read_text())
         self.assertNotIn("tooltipText: modelData", (root/"BarWidget.qml").read_text())
 
+    def test_remove_saved_location_is_local_and_persistent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, prefs = Path(tmp)/"location", Path(tmp)/"prefs"
+            places = [b.clean_location({"name": "Same", "latitude": i, "longitude": 15})
+                      for i in range(3)]
+            b.save(loc, places[0])
+            b.save(prefs, {"locations": places, "autoRefresh": False, "language": "de"})
+            with patch.object(b, "LOCATION", loc), patch.object(b, "PREFS", prefs), \
+                    patch.object(b.subprocess, "run") as switch, patch.object(b, "fetch") as fetch:
+                result = b.main({"action": "removeLocation", "value": places[1]["value"]})
+                fetch.assert_not_called()
+                switch.assert_not_called()
+                self.assertEqual(result["preferences"], b.preferences())
+                self.assertEqual(b.preferences()["locations"], [places[0], places[2]])
+                self.assertEqual(b.preferences()["selectedLocation"], places[0]["value"])
+                self.assertEqual(b.read(loc, {}), places[0])
+                self.assertFalse(b.preferences()["autoRefresh"])
+                self.assertEqual(b.preferences()["language"], "de")
+
+    def test_remove_rechecks_current_location_and_rejects_stale_requests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loc, prefs = Path(tmp)/"location", Path(tmp)/"prefs"
+            current = b.clean_location({"name": "City", "latitude": 48, "longitude": 16})
+            b.save(loc, current)
+            b.save(prefs, {"locations": [current], "selectedLocation": "old"})
+            with patch.object(b, "LOCATION", loc), patch.object(b, "PREFS", prefs), \
+                    patch.object(b, "save") as save, patch.object(b, "fetch") as fetch:
+                for value in [current["value"], "old", None]:
+                    reply = b.main({"action": "removeLocation", "value": value})
+                    self.assertEqual(reply["error"], "remove_failed")
+                    self.assertEqual(reply["preferences"]["locations"], [current])
+                save.assert_not_called()
+                fetch.assert_not_called()
+
     def test_saved_places_survive_switch_and_preferences(self):
         with tempfile.TemporaryDirectory() as tmp:
             loc, prefs = Path(tmp)/"location.json", Path(tmp)/"prefs.json"

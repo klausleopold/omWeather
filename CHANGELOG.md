@@ -3,6 +3,12 @@
 All notable changes are documented here. Versioning after the first release
 will follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Remove saved places in settings with confirmation, without changing the
+  active Omarchy location or requesting weather data.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

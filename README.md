@@ -73,6 +73,7 @@ the local Git installer and recovery instructions.
 | Open / close | Click the weather widget; Escape or outside click closes |
 | Refresh weather | Middle-click the bar widget, or Refresh in settings |
 | Change location | Select a saved place in the header; use the gear to search |
+| Remove a saved place | ⚙ → Saved locations → Remove → Confirm removal. Switch away from the active place first. Esc cancels confirmation. |
 | Expand a day or chart | Click its header, or Tab to it and press Enter/Space |
 | Read a weather symbol | Hover over it for the localized description |
 | Navigate the forecast | Scroll, or use Page Up/Down and Home/End |
