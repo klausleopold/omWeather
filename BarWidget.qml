@@ -293,6 +293,16 @@ Ui.BarWidget {
                             onClicked: root.run({action: "location", name: modelData.name + (modelData.region ? " · " + modelData.region : ""), latitude: modelData.latitude, longitude: modelData.longitude})
                         }
                     }
+                    SavedLocations {
+                        Layout.fillWidth: true
+                        visible: root.locations.length > 0
+                        locations: root.locations
+                        currentValue: root.selectedLocation
+                        busy: worker.running
+                        translate: key => strings.t(key)
+                        onRemoveRequested: value => root.run({action: "removeLocation", value: value})
+                        onControlFocused: item => settingsScroll.reveal(item)
+                    }
                     RowLayout {
                         Ui.Button { text: strings.t(root.autoRefresh ? "auto_on" : "auto_off").arg(root.display.refreshMinutes); foreground: root.foreground; focusable: true; enabled: !worker.running; onClicked: root.run({action: "preferences", autoRefresh: !root.autoRefresh}) }
                         Ui.Button { text: strings.t("refresh"); foreground: root.foreground; focusable: true; enabled: !worker.running; onClicked: root.run({action: "fetch", force: true}) }

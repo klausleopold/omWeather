@@ -357,7 +357,7 @@ def preferences():
 
 
 def main(req):
-    if req.get("action") in ("location", "preferences"):
+    if req.get("action") in ("location", "removeLocation", "preferences"):
         with state_lock(PREFS):
             return dispatch(req)
     return dispatch(req)
@@ -372,6 +372,17 @@ def dispatch(req):
         data = request("geocoding-api.open-meteo.com", "/v1/search", {"name": query, "count": 5, "language": req.get("language") if req.get("language") in ("en", "de") else "en", "format": "json"})
         return {"results": [{"name": str(x["name"])[:100], "region": str(x.get("admin1", x.get("country", "")))[:100],
                              "latitude": x["latitude"], "longitude": x["longitude"]} for x in data.get("results", [])[:5]]}
+    if action == "removeLocation":
+        prefs = preferences()
+        value = req.get("value")
+        remaining = [place for place in prefs["locations"] if place["value"] != value]
+        if value == prefs["selectedLocation"] or len(remaining) == len(prefs["locations"]):
+            return {"preferences": prefs, "error": "remove_failed"}
+        try:
+            save(PREFS, {**prefs, "locations": remaining})
+        except OSError:
+            return {"preferences": prefs, "error": "remove_failed"}
+        return {"preferences": preferences()}
     if action == "location":
         lat, lon = number(req.get("latitude")), number(req.get("longitude"))
         if lat is None or lon is None or not -90 <= lat <= 90 or not -180 <= lon <= 180:

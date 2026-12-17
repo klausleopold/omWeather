@@ -73,6 +73,7 @@ the local Git installer and recovery instructions.
 | Open / close | Click the weather widget; Escape or outside click closes |
 | Refresh weather | Middle-click the bar widget, or Refresh in settings |
 | Change location | Select a saved place in the header; use the gear to search |
+| Remove a saved place | ⚙ → Saved locations → Remove → Confirm removal. Switch away from the active place first. Esc cancels confirmation. |
 | Expand a day or chart | Click its header, or Tab to it and press Enter/Space |
 | Read a weather symbol | Hover over it for the localized description |
 | Navigate the forecast | Scroll, or use Page Up/Down and Home/End |
@@ -97,6 +98,8 @@ converted for display without fetching new data; the cache stays metric.
 ![Coastal wave chart with direction, period and estimated wave power](docs/screenshots/waves.png)
 
 ![Customizable forecast section settings](docs/screenshots/sections.png)
+
+![Saved locations with keyboard focus on the removal confirmation (German, sample places)](docs/screenshots/saved-locations.png)
 
 The images show actual plugin components, not mockups. The marine chart and
 section settings were rendered with illustrative data in an isolated
