@@ -1,12 +1,14 @@
 # omWeather
 
-A native weather widget for the [Omarchy](https://omarchy.org/) desktop,
-built with Quickshell. See current conditions and a compact, interactive
-14-day forecast without leaving your desktop.
+**14 days of weather and waves, right from your [Omarchy](https://omarchy.org/) bar.**
 
-![Current conditions, temperature and sunshine trend, and coastal wave chart](preview.png)
+Compare sunshine, rain and wind at a glance. Expand any day for a two-hour
+breakdown, or check swell, wave direction and sea temperature near the coast.
+Choose which charts to show and put your favorites first.
 
-## Features in v1.1.0
+![omWeather in dark mode: 14-day temperature and sunshine, rainfall probability and amount, and waves and swell](preview.png)
+
+## Features in v1.2.0
 
 - Current modelled temperature, feels-like temperature, weather condition,
   humidity, surface pressure and wind.
@@ -15,7 +17,8 @@ built with Quickshell. See current conditions and a compact, interactive
   daily weather symbols, sunshine hours and explanatory hover tooltips.
 - Optional 14-day ocean-wave chart, swell, wave period and direction, sea temperature, and marine values in two-hour rows near the coast.
 - Reorder forecast sections using drag and drop or the keyboard; set visibility and initial expansion independently.
-- Saved locations, search and a shared location with Omarchy's built-in weather.
+- Search for places, switch between saved locations and remove inactive ones.
+  The active location is shared with Omarchy's built-in weather widget.
 - System, English and German language; metric/US imperial presets and
   independent temperature, wind, precipitation and pressure units.
 - Location-aware forecast timezone, 12/24-hour clock, automatic refresh
@@ -101,11 +104,10 @@ converted for display without fetching new data; the cache stays metric.
 
 ![Saved locations with keyboard focus on the removal confirmation (German, sample places)](docs/screenshots/saved-locations.png)
 
-The images show actual plugin components, not mockups. The marine chart and
-section settings were rendered with illustrative data in an isolated
-Quickshell window; other images are cropped from the running plugin. The
-preview combines the temperature and marine views. No private location names,
-surrounding desktop content or image metadata are included. Values are
+The cover is a promotional collage, not a single popup. It pairs an original
+sunset illustration with the plugin's temperature, precipitation and wave
+charts rendered in Quickshell with a dark palette and sample data. The
+screenshots below the cover show individual views and controls. Values are
 illustrative, not a current forecast.
 
 ## How to interpret the data
