@@ -99,6 +99,8 @@ converted for display without fetching new data; the cache stays metric.
 
 ![Customizable forecast section settings](docs/screenshots/sections.png)
 
+![Saved locations with keyboard focus on the removal confirmation (German, sample places)](docs/screenshots/saved-locations.png)
+
 The images show actual plugin components, not mockups. The marine chart and
 section settings were rendered with illustrative data in an isolated
 Quickshell window; other images are cropped from the running plugin. The
