@@ -8,7 +8,7 @@ Choose which charts to show and put your favorites first.
 
 ![omWeather in dark mode: 14-day temperature and sunshine, rainfall probability and amount, and waves and swell](preview.png)
 
-## Features in v1.1.0
+## Features in v1.2.0
 
 - Current modelled temperature, feels-like temperature, weather condition,
   humidity, surface pressure and wind.
@@ -17,7 +17,8 @@ Choose which charts to show and put your favorites first.
   daily weather symbols, sunshine hours and explanatory hover tooltips.
 - Optional 14-day ocean-wave chart, swell, wave period and direction, sea temperature, and marine values in two-hour rows near the coast.
 - Reorder forecast sections using drag and drop or the keyboard; set visibility and initial expansion independently.
-- Saved locations, search and a shared location with Omarchy's built-in weather.
+- Search for places, switch between saved locations and remove inactive ones.
+  The active location is shared with Omarchy's built-in weather widget.
 - System, English and German language; metric/US imperial presets and
   independent temperature, wind, precipitation and pressure units.
 - Location-aware forecast timezone, 12/24-hour clock, automatic refresh

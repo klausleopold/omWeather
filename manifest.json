@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "klausleopold.omweather",
   "name": "omWeather",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "klausleopold",
   "description": "Current weather, customizable 14-day forecasts and coastal wave forecasts via Open-Meteo.",
   "kinds": [

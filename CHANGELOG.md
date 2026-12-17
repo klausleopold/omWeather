@@ -5,9 +5,15 @@ will follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
 ### Added
-- Remove saved places in settings with confirmation, without changing the
+- Remove inactive saved places in settings with confirmation, without changing the
   active Omarchy location or requesting weather data.
+
+### Changed
+- Updated the README and Marketplace preview with a dark 16:9 collage of
+  temperature, sunshine, precipitation and coastal wave charts.
 
 ## [1.1.0] - 2026-12-06
 
